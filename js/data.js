@@ -1,0 +1,219 @@
+'use strict';
+/* =========================================================================
+ * Données du serveur RP : rôles, métiers, hiérarchies, salons, règlement.
+ * Tout est modifiable ici sans toucher au reste du code.
+ * ========================================================================= */
+
+/* Rôles (repris du Discord). [nom, couleur de la pastille] */
+const ROLE_GROUPS = [
+  { name: 'Direction', roles: [['Fondateur', '#e6b800'], ['Co-Fondateur', '#c27c0e'], ['admin', '#2ecc40']] },
+  { name: 'Chefs métiers', roles: [
+    ['Chef métiers Policier', '#1f4fff'], ['Chef métiers Pompier', '#e74c3c'],
+    ['Chef métiers Garde du corps', '#3a3a3c'], ['Chef métiers Infiltré', '#e6b800'],
+    ['Chef métiers Hors-la-loi', '#ff2d2d']] },
+  { name: 'Institutions', roles: [
+    ['Maire', '#e91ec2'], ['Policier', '#1f4fff'], ['Pompier/EMS', '#e74c3c'],
+    ['Garde frontières', '#206694'], ['Garde du corps', '#3a3a3c']] },
+  { name: 'Illégal', roles: [['Hors-la-loi', '#ff2d2d'], ['Infiltré', '#e6b800']] },
+  { name: 'Statut', roles: [['Citoyen', '#1abc9c'], ['Millionnaire', '#9b7bd0'], ['Milliardaire', '#6f4a9a']] },
+  { name: 'Entreprises', roles: [
+    ['PDG concessionnaire', '#1a237e'], ['PDG Immobilier', '#ff1493'],
+    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71']] },
+];
+const ROLE_COLORS = {};
+ROLE_GROUPS.forEach(g => g.roles.forEach(([n, c]) => { ROLE_COLORS[n] = c; }));
+
+const STAFF_ROLES = ['Fondateur', 'Co-Fondateur', 'admin'];
+/* Rôles masqués aux autres joueurs (sauf staff et infiltrés). */
+const SECRET_ROLES = ['Infiltré', 'Chef métiers Infiltré'];
+
+/* Métiers proposés dans la demande de carte d'identité. */
+const METIERS = [
+  { id: 'Policier', label: 'Policier', desc: 'NYPD — patrouilles, contrôles routiers, enquêtes.', faction: 'nypd', start: 'Officier' },
+  { id: 'Pompier/EMS', label: 'Pompier / EMS', desc: 'Secours, incendies, soins et transport des blessés.', faction: 'ems', start: 'Stagiaire' },
+  { id: 'Garde du corps', label: 'Garde du corps', desc: 'Protection rapprochée de personnalités.', faction: 'gdc', start: 'Garde du corps stagiaire' },
+  { id: 'Garde frontières', label: 'Garde-frontières', desc: 'Contrôle des entrées et sorties de la ville.', faction: 'gf', start: 'Agent stagiaire' },
+  { id: 'Hors-la-loi', label: 'Hors-la-loi', desc: 'Organisation H.L — braquages, trafics, territoires.', faction: 'hl', start: 'Recrue' },
+  { id: 'Infiltré', label: 'Infiltré', desc: 'Agent sous couverture. Rôle confidentiel.', faction: 'inf', start: 'Agent en formation' },
+];
+
+/* Hiérarchies. "alt" = grade équivalent dans l'unité d'élite. */
+const FACTIONS = {
+  nypd: {
+    name: 'New York Police Department', short: 'NYPD', altLabel: 'Unité d\'élite',
+    desc: 'Les forces de l\'ordre de la ville. Chaque grade a son équivalent dans l\'unité d\'élite.',
+    groups: [
+      { name: 'Haut Commandement', ranks: [
+        { n: 'Police Commissioner' }, { n: 'Deputy Commissioner' }, { n: 'First Deputy Commissioner' },
+        { n: 'Chief Of Department' }, { n: 'Bureau Chief', alt: 'Commander' }] },
+      { name: 'Commandement', ranks: [
+        { n: 'Assistant Chief', alt: 'Assistant Commander' }, { n: 'Deputy Chief', alt: 'Deputy Commander' }] },
+      { name: 'Supervision', ranks: [
+        { n: 'Senior Inspector', alt: 'Senior Supervisor' }, { n: 'Inspector', alt: 'Supervisor' },
+        { n: 'Deputy Inspector', alt: 'Deputy Supervisor' }] },
+      { name: 'Agents', ranks: [
+        { n: 'Captain', alt: 'Specialist' }, { n: 'Lieutenant', alt: 'Senior Operator' },
+        { n: 'Sergent', alt: 'Operator' }, { n: 'Officier', alt: 'Recruit' }] },
+    ],
+  },
+  ems: {
+    name: 'Pompiers & Services Médicaux d\'Urgence', short: 'EMS', tab: 'Pompiers/EMS',
+    desc: 'Secours, lutte contre les incendies et soins d\'urgence. Ils sauvent des vies, pas de camp.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Directeur des secours', d: 'Dirige l\'ensemble des pompiers et EMS' }, { n: 'Directeur adjoint' }] },
+      { name: 'Commandement', ranks: [{ n: 'Colonel' }, { n: 'Commandant' }, { n: 'Capitaine' }] },
+      { name: 'Officiers & médecins', ranks: [{ n: 'Lieutenant' }, { n: 'Médecin-chef' }, { n: 'Médecin' }] },
+      { name: 'Équipes', ranks: [{ n: 'Sergent' }, { n: 'Caporal' }, { n: 'Infirmier' }, { n: 'Ambulancier' }, { n: 'Sapeur-pompier' }, { n: 'Stagiaire' }] },
+    ],
+  },
+  gdc: {
+    name: 'Agence de protection rapprochée', short: 'GDC', tab: 'Garde du corps',
+    desc: 'Protection des personnalités : maire, chefs d\'entreprise, fortunes de la ville.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Directeur de la sécurité', d: 'Responsable de l\'agence' }, { n: 'Directeur adjoint' }] },
+      { name: 'Encadrement', ranks: [{ n: 'Chef de mission', d: 'Organise les escortes' }, { n: 'Chef d\'équipe' }] },
+      { name: 'Agents', ranks: [{ n: 'Garde du corps senior' }, { n: 'Garde du corps' }, { n: 'Garde du corps stagiaire' }] },
+    ],
+  },
+  gf: {
+    name: 'Garde-frontières', short: 'G.F', tab: 'Garde-frontières',
+    desc: 'Contrôle des entrées et sorties de la ville, lutte contre la contrebande.',
+    groups: [
+      { name: 'Commandement', ranks: [{ n: 'Commandant des frontières' }, { n: 'Commandant adjoint' }] },
+      { name: 'Officiers', ranks: [{ n: 'Capitaine' }, { n: 'Lieutenant' }] },
+      { name: 'Agents', ranks: [{ n: 'Brigadier-chef' }, { n: 'Brigadier' }, { n: 'Agent' }, { n: 'Agent stagiaire' }] },
+    ],
+  },
+  inf: {
+    name: 'Unité d\'infiltration', short: 'INF', tab: 'Infiltrés', secret: true,
+    desc: 'Agents sous couverture. Cette page est confidentielle : ne rien divulguer.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Directeur des opérations' }, { n: 'Officier traitant', d: 'Supervise les agents sur le terrain' }] },
+      { name: 'Agents', ranks: [{ n: 'Agent confirmé' }, { n: 'Agent' }, { n: 'Agent en formation' }] },
+    ],
+  },
+  hl: {
+    name: 'Hors-la-loi', short: 'H.L',
+    desc: 'L\'organisation criminelle de la ville. Discipline, loyauté, silence.',
+    groups: [
+      { name: 'Ω · Haut Commandement', ranks: [{ n: 'Maréchal' }, { n: 'Général' }] },
+      { name: 'α · Officiers Supérieurs', ranks: [{ n: 'Colonel' }, { n: 'Lieutenant-Colonel' }, { n: 'Commandant' }, { n: 'Vice-Commandant' }] },
+      { name: 'β · Officiers Subalternes', ranks: [{ n: 'Capitaine' }, { n: 'Lieutenant' }, { n: 'Sous-Lieutenant' }, { n: 'Aspirant' }] },
+      { name: 'π · Sous-Officiers', ranks: [{ n: 'Major' }, { n: 'Adjudant-Chef' }, { n: 'Adjudant' }, { n: 'Sergent-Chef' }, { n: 'Sergent' }] },
+      { name: 'δ · Hommes du rang', ranks: [{ n: 'Caporal-Chef' }, { n: 'Caporal' }, { n: 'Soldat' }, { n: 'Recrue' }] },
+    ],
+  },
+  fear: {
+    name: 'F.E.A.R', short: 'F.E.A.R',
+    desc: 'Agence fédérale d\'intervention.',
+    groups: [
+      { name: 'État-Major', ranks: [
+        { n: 'Président', d: 'Fondateur de l\'agence' }, { n: 'Général', d: 'Responsable de l\'agence' },
+        { n: 'Colonel', d: 'Manager de l\'agence' }, { n: 'Lieutenant-Colonel', d: 'Second du Colonel' }, { n: 'Major' }] },
+      { name: 'Commandement', ranks: [{ n: 'Commander' }, { n: '2nd Commander' }, { n: 'Executive Commander' }, { n: 'Captain' }] },
+      { name: 'Officiers', ranks: [{ n: 'Lieutenant' }, { n: 'Master Sergent' }, { n: 'Sergent' }, { n: 'Corporal' }] },
+      { name: 'Hommes du rang', ranks: [{ n: 'Special Agent' }, { n: 'Agent' }, { n: 'Recruit Agent' }, { n: 'Initiate' }] },
+    ],
+  },
+  usg: {
+    name: 'United States Government', short: 'U.S.G',
+    desc: 'Supervise les forces de l\'ordre et le respect des procédures.',
+    groups: [
+      { name: 'Gouvernement', ranks: [
+        { n: 'Member - U.S.G', d: 'S\'assure du bon fonctionnement des forces de l\'ordre.' },
+        { n: 'Assistant U.S.G', d: 'Veille au respect des procédures. Étape indispensable pour devenir Member.' }] },
+    ],
+  },
+};
+
+/* Salons de discussion. Le staff voit tout. */
+const CHANNELS = [
+  { id: 'ch_annonces', name: 'annonces', desc: 'Annonces officielles du serveur', all: true, write: 'staff' },
+  { id: 'ch_general', name: 'général', desc: 'Discussion libre entre citoyens', all: true },
+  { id: 'ch_nypd', name: 'nypd', desc: 'Radio interne de la police', roles: ['Policier', 'Chef métiers Policier'], factions: ['nypd'] },
+  { id: 'ch_ems', name: 'pompiers-ems', desc: 'Coordination des secours', roles: ['Pompier/EMS', 'Chef métiers Pompier'], factions: ['ems'] },
+  { id: 'ch_gdc', name: 'garde-du-corps', desc: 'Missions de protection rapprochée', roles: ['Garde du corps', 'Chef métiers Garde du corps'], factions: ['gdc'] },
+  { id: 'ch_frontieres', name: 'garde-frontières', desc: 'Postes frontières et contrôles', roles: ['Garde frontières'], factions: ['gf'] },
+  { id: 'ch_hl', name: 'hors-la-loi', desc: 'Canal crypté de l\'organisation', roles: ['Hors-la-loi', 'Chef métiers Hors-la-loi'], factions: ['hl'] },
+  { id: 'ch_infiltres', name: 'infiltrés', desc: 'Canal confidentiel — ne rien divulguer', roles: ['Infiltré', 'Chef métiers Infiltré'], factions: ['inf'], secret: true },
+  { id: 'ch_fear', name: 'f-e-a-r', desc: 'Agence fédérale', factions: ['fear'] },
+  { id: 'ch_gouv', name: 'gouvernement', desc: 'Mairie et U.S. Government', roles: ['Maire'], factions: ['usg'] },
+  { id: 'ch_cercle', name: 'cercle-privé', desc: 'Réservé aux millionnaires et milliardaires', roles: ['Millionnaire', 'Milliardaire'] },
+  { id: 'ch_entreprises', name: 'entreprises', desc: 'Chefs d\'entreprise de la ville', roles: ['PDG concessionnaire', 'PDG Immobilier', 'PDG Mécano', 'Producteur de Film'] },
+  { id: 'ch_staff', name: 'staff', desc: 'Équipe d\'administration', staffOnly: true },
+];
+
+/* Permis. Les points sont communs (12 maximum). */
+const LICENSES = [
+  { id: 'B', name: 'Permis B', desc: 'Voitures' },
+  { id: 'VL', name: 'Permis VL', desc: 'Véhicules légers et utilitaires' },
+  { id: 'PL', name: 'Permis PL', desc: 'Poids lourds' },
+  { id: 'H', name: 'Permis H', desc: 'Hélicoptères' },
+  { id: 'P', name: 'Permis P', desc: 'Pilote d\'avion' },
+];
+const MAX_POINTS = 12;
+
+const INFRACTIONS = [
+  { label: 'Excès de vitesse < 20 km/h', pts: 1 },
+  { label: 'Excès de vitesse de 20 à 30 km/h', pts: 2 },
+  { label: 'Excès de vitesse de 30 à 50 km/h', pts: 3 },
+  { label: 'Excès de vitesse > 50 km/h', pts: 6 },
+  { label: 'Feu rouge ou stop non respecté', pts: 4 },
+  { label: 'Téléphone au volant', pts: 3 },
+  { label: 'Circulation en sens interdit', pts: 4 },
+  { label: 'Conduite dangereuse', pts: 3 },
+  { label: 'Stationnement dangereux', pts: 3 },
+  { label: 'Conduite sous l\'emprise de l\'alcool / stupéfiants', pts: 6 },
+  { label: 'Délit de fuite', pts: 6 },
+  { label: 'Refus d\'obtempérer', pts: 6 },
+  { label: 'Autre infraction', pts: 1 },
+];
+
+/* Règlement RP. */
+const RULES = [
+  { title: 'Fear RP', tag: 'Obligatoire',
+    text: 'Votre personnage tient à sa vie. Face à une menace réelle (arme pointée, infériorité numérique), vous devez avoir peur et obéir.',
+    ok: ['Lever les mains quand on vous braque', 'Négocier, supplier, gagner du temps', 'Fuir si l\'occasion est crédible'],
+    ko: ['No Fear : sortir une arme alors que trois personnes vous visent', 'Insulter ou provoquer un braqueur armé', 'Foncer seul sur un groupe de policiers'] },
+  { title: 'Pain RP', tag: 'Obligatoire',
+    text: 'Les blessures se jouent. Après une balle, un accident ou une bagarre, votre personnage souffre et le montre.',
+    ok: ['Boiter, demander un médecin, appeler les EMS', 'Jouer la convalescence après un accident'],
+    ko: ['No Pain : continuer à courir et tirer après avoir été touché', 'Reprendre le volant comme si de rien n\'était'] },
+  { title: 'Freekill / RDM', tag: 'Interdit',
+    text: 'Tuer ou blesser un joueur sans raison RP valable et sans interaction préalable.',
+    ok: ['Une action violente précédée d\'une vraie scène RP et d\'un motif'],
+    ko: ['Tirer sur un passant au hasard', 'Tuer pour « tester une arme »'] },
+  { title: 'VDM / Carkill', tag: 'Interdit',
+    text: 'Utiliser un véhicule comme une arme sans contexte RP.',
+    ok: ['Une poursuite scénarisée avec accident crédible'],
+    ko: ['Écraser volontairement des joueurs', 'Percuter des véhicules pour le plaisir'] },
+  { title: 'Metagaming', tag: 'Interdit',
+    text: 'Utiliser en jeu une information obtenue hors RP (Discord, vocal externe, live, message privé HRP).',
+    ok: ['Agir uniquement sur ce que votre personnage a vu ou entendu en jeu'],
+    ko: ['Retrouver quelqu\'un grâce à son stream (streamhack)', 'Connaître le nom RP d\'un joueur sans qu\'il se soit présenté'] },
+  { title: 'Powergaming', tag: 'Interdit',
+    text: 'Réaliser une action impossible dans la réalité ou imposer une action à un autre joueur sans lui laisser le choix.',
+    ok: ['Laisser à l\'autre joueur la possibilité de réagir'],
+    ko: ['Se menotter soi-même pour échapper à la police', 'Annoncer « je t\'assomme » sans possibilité de réponse'] },
+  { title: 'New Life Rule (NLR)', tag: 'Obligatoire',
+    text: 'Après votre mort RP, vous oubliez la scène qui l\'a provoquée et vous ne revenez pas sur les lieux pendant 15 minutes.',
+    ok: ['Reprendre votre vie ailleurs', 'Repartir sur une nouvelle scène'],
+    ko: ['Revenir se venger (revenge kill)', 'Retourner sur la zone du braquage juste après'] },
+  { title: 'Fail RP', tag: 'Interdit',
+    text: 'Tout comportement irréaliste qui casse l\'immersion.',
+    ok: ['Jouer un personnage cohérent avec son métier et son passé'],
+    ko: ['Sauter d\'un toit sans conséquence', 'Parler HRP en pleine scène', 'Se déconnecter pendant une arrestation'] },
+  { title: 'Zones sûres', tag: 'Règle',
+    text: 'Aucune action illégale dans les zones sûres : hôpital, commissariat, mairie, point d\'apparition.',
+    ok: ['Y circuler, s\'y soigner, y déposer plainte'],
+    ko: ['Braquer, kidnapper ou tirer dans une zone sûre'] },
+  { title: 'Braquages et prises d\'otage', tag: 'Règle',
+    text: 'Un braquage se prépare. Un minimum de policiers en ligne est requis : 2 pour une supérette, 4 pour une bijouterie, 6 pour la banque.',
+    ok: ['Négocier avec la police', 'Garder au maximum 3 otages consentants à la scène'],
+    ko: ['Braquer sans policiers en ligne', 'Exécuter des otages sans raison'] },
+  { title: 'Comportement HRP', tag: 'Obligatoire',
+    text: 'Respect envers tous les joueurs et le staff. Le micro est fortement conseillé pour la police, les EMS et les gardes du corps.',
+    ok: ['Régler un désaccord en ticket sur Discord'],
+    ko: ['Insultes, harcèlement, discriminations', 'Exploiter un bug (usebug), utiliser un logiciel de triche'] },
+];
+const SANCTIONS = ['Avertissement', 'Exclusion temporaire (kick)', 'Bannissement temporaire', 'Bannissement définitif'];

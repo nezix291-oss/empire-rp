@@ -1,0 +1,466 @@
+'use strict';
+/* =========================================================================
+ * Application : routage, rendu, abonnements temps réel, actions.
+ * ========================================================================= */
+
+const PUBLIC_PAGES = ['login', 'demande', 'suivi', 'rules'];
+const SESSION_KEY = 'rpnet_session';
+
+function route() {
+  const [page, arg, arg2] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  return { page: page || '', arg, arg2 };
+}
+const go = h => { location.hash = h; };
+
+/* ---------- Abonnements liés à la page affichée ---------- */
+const ViewSubs = {
+  map: new Map(), want: new Set(),
+  begin() { this.want = new Set(); },
+  end() { for (const [id, e] of this.map) if (!this.want.has(id)) { e.unsub(); this.map.delete(id); } },
+};
+function sub(path, opts = {}) {
+  const id = path + '|' + (opts.limit || '');
+  ViewSubs.want.add(id);
+  if (!ViewSubs.map.has(id)) {
+    const e = { data: null, loaded: false };
+    e.unsub = DB.on(path, v => { e.data = v; e.loaded = true; scheduleRender(); }, opts);
+    ViewSubs.map.set(id, e);
+  }
+  return ViewSubs.map.get(id);
+}
+
+/* ---------- Rendu ---------- */
+let renderQueued = false, lastSig = null;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; render(); });
+}
+
+function captureState(root) {
+  const vals = {};
+  $$('input[id],select[id],textarea[id]', root).forEach(i => { if (i.type !== 'file') vals[i.id] = (i.type === 'checkbox' || i.type === 'radio') ? i.checked : i.value; });
+  const act = document.activeElement;
+  let focus = null;
+  if (act && act.id && root.contains(act)) { focus = { id: act.id }; try { focus.s = act.selectionStart; focus.e = act.selectionEnd; } catch (e) { /* */ } }
+  const scrolls = {};
+  $$('[data-keep-scroll]', root).forEach(s => { scrolls[s.dataset.keepScroll] = s.scrollTop; });
+  const chat = $('#chat-scroll', root);
+  const chatState = chat ? { top: chat.scrollTop, bottom: chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60 } : null;
+  return { vals, focus, scrolls, chatState, y: window.scrollY };
+}
+function restoreState(root, st) {
+  for (const [id, v] of Object.entries(st.vals)) {
+    const i = root.querySelector('#' + CSS.escape(id));
+    if (!i) continue;
+    if (i.type === 'checkbox' || i.type === 'radio') i.checked = v; else i.value = v;
+  }
+  $$('[data-keep-scroll]', root).forEach(s => { if (st.scrolls[s.dataset.keepScroll] != null) s.scrollTop = st.scrolls[s.dataset.keepScroll]; });
+  const chat = $('#chat-scroll', root);
+  if (chat) chat.scrollTop = (!st.chatState || st.chatState.bottom) ? chat.scrollHeight : st.chatState.top;
+  if (st.focus) {
+    const f = root.querySelector('#' + CSS.escape(st.focus.id));
+    if (f) { f.focus({ preventScroll: true }); try { if (st.focus.s != null) f.setSelectionRange(st.focus.s, st.focus.e); } catch (e) { /* */ } }
+  }
+  window.scrollTo(0, st.y);
+}
+
+function render() {
+  const r = route();
+  if (!App.me) {
+    if (!PUBLIC_PAGES.includes(r.page)) { location.replace('#/login'); return; }
+  } else if (!r.page || ['login', 'demande', 'suivi'].includes(r.page) || !Pages[r.page]) { location.replace('#/home'); return; }
+
+  const sig = location.hash;
+  const same = sig === lastSig;
+  lastSig = sig;
+  const root = $('#app');
+  const st = same ? captureState(root) : null;
+  ViewSubs.begin();
+  let html;
+  try { html = App.me ? shell(r) : publicLayout(Pages[r.page].render(r)); }
+  catch (e) { console.error(e); html = `<div class="crash card"><h3>Erreur d'affichage</h3><p>${esc(e.message)}</p></div>`; }
+  root.innerHTML = html;
+  ViewSubs.end();
+  if (st) restoreState(root, st);
+  else {
+    const m = $('.main, .public-main'); if (m) m.classList.add('enter');
+    window.scrollTo(0, 0);
+    const chat = $('#chat-scroll'); if (chat) chat.scrollTop = chat.scrollHeight;
+    if (r.page === 'messages' && r.arg && window.innerWidth > 820) { const i = $('#chat-input'); if (i) i.focus(); }
+  }
+  document.title = `${Pages[r.page] ? Pages[r.page].title(r) + ' · ' : ''}${CFG.serverName}`;
+  afterRender(r);
+}
+
+function afterRender(r) {
+  if (App.me && r.page === 'messages' && r.arg && document.visibilityState === 'visible') markRead(r.arg);
+}
+function markRead(id) {
+  const m = App.convMeta[id];
+  if (!m || !m.lastTs) return;
+  if ((App.reads[id] || 0) >= m.lastTs || App.pendingRead === id + m.lastTs) return;
+  App.pendingRead = id + m.lastTs;
+  DB.set(`reads/${App.key}/${id}`, m.lastTs);
+}
+
+function navItems() {
+  const me = App.me, p = isStaff(me) ? pendingCounts() : null;
+  const items = [
+    { id: 'home', label: 'Accueil', icon: 'home', c: '#0a84ff' },
+    { id: 'messages', label: 'Messages', icon: 'msg', c: '#30d158', badge: totalUnread() },
+    { id: 'hierarchy', label: 'Hiérarchie', icon: 'layers', c: '#0a6fb5' },
+    { id: 'permis', label: 'Permis', icon: 'car', c: '#ff453a' },
+    { id: 'id', label: 'Carte d\'identité', icon: 'id', c: '#636366' },
+    { id: 'rules', label: 'Règlement', icon: 'book', c: '#2bb5a0' },
+  ];
+  if (isRich(me) || isStaff(me)) items.push({ id: 'cercle', label: 'Cercle privé', icon: 'diamond', c: '#1d1d1f' });
+  if (isStaff(me)) items.push({ id: 'admin', label: 'Administration', icon: 'shield', c: '#3a3a3c', badge: p.id + p.permis });
+  items.push({ id: 'settings', label: 'Réglages', icon: 'gear', c: '#8e8e93' });
+  return items;
+}
+
+function shell(r) {
+  const me = App.me;
+  const page = Pages[r.page];
+  const body = page.render(r);
+  const nav = navItems();
+  const unreadN = Object.values(App.notifs || {}).filter(n => !n.read).length;
+  const tabIds = ['home', 'messages', 'permis', 'id'];
+  const moreBadge = nav.filter(n => !tabIds.includes(n.id)).reduce((s, n) => s + (n.badge || 0), 0);
+  return `<div class="shell">
+    <aside class="sidebar">
+      <a class="side-brand" href="#/home">${logo(30)}<div><strong>${esc(CFG.serverName)}</strong><span>Portail citoyen</span></div></a>
+      <nav class="side-nav">${nav.map(n => `<a href="#/${n.id}" class="nav-item ${r.page === n.id ? 'active' : ''}"><span class="app-ic" style="--c:${n.c}">${icon(n.icon, 16)}</span><span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}</nav>
+      <div class="side-me">${avatar(me, 36, App.key)}<div class="side-me-txt"><strong>${esc(displayName(me))}</strong><span>${esc(titleOf(me, me) || '@' + me.pseudo)}</span></div>
+        <button class="icon-btn" data-action="logout" title="Se déconnecter">${icon('logout', 18)}</button></div>
+    </aside>
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-title">${esc(page.title(r))}</div>
+        <div class="topbar-actions">
+          ${DB.mode === 'local' ? '<span class="mode-pill" title="Les données restent dans ce navigateur">Mode local</span>' : ''}
+          ${themeToggle()}
+          <button class="icon-btn bell" data-action="open-notifs" title="Notifications">${icon('bell')}${unreadN ? `<em class="dot-badge">${unreadN > 9 ? '9+' : unreadN}</em>` : ''}</button>
+        </div>
+      </header>
+      <main class="main ${page.full ? 'main-full' : ''}">${body}</main>
+    </div>
+    <nav class="tabbar">
+      ${nav.filter(n => tabIds.includes(n.id)).map(n => `<a href="#/${n.id}" class="${r.page === n.id ? 'active' : ''}">${icon(n.icon, 22)}<span>${n.id === 'id' ? 'Identité' : esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}
+      <button data-action="more-menu" class="${!tabIds.includes(r.page) ? 'active' : ''}">${icon('more', 22)}<span>Plus</span>${moreBadge ? `<em class="badge">${moreBadge}</em>` : ''}</button>
+    </nav>
+  </div>`;
+}
+
+/* ---------- Session ---------- */
+async function startSession(key) {
+  const me = await DB.get('users/' + key);
+  if (!me || me.banned) { localStorage.removeItem(SESSION_KEY); return false; }
+  App.key = key; App.me = me; App.bootTs = now();
+  localStorage.setItem(SESSION_KEY, key);
+  const a = await DB.get('auth/' + key);
+  App.needsPwChange = !!(a && a.mustChange);
+
+  const on = (p, cb, o) => App.unsubs.push(DB.on(p, cb, o));
+  on('users', v => {
+    App.users = v || {};
+    const fresh = App.users[App.key];
+    if (!fresh || fresh.banned) { toast(fresh ? 'Votre compte a été suspendu.' : 'Votre compte a été supprimé.', 'error'); logout(); return; }
+    App.me = fresh;
+    scheduleRender();
+  });
+  on('presence', v => { App.presence = v || {}; scheduleRender(); });
+  on('convMeta', v => { handleNewMessages(v || {}); App.convMeta = v || {}; scheduleRender(); });
+  on('userConvs/' + key, v => { App.myConvs = v || {}; scheduleRender(); });
+  on('reads/' + key, v => { App.reads = v || {}; scheduleRender(); });
+  on('notifs/' + key, v => { handleNewNotifs(v || {}); App.notifs = v || {}; scheduleRender(); }, { limit: 40 });
+  if (isStaff(me)) on('requests/id', v => { App.idRequests = v || {}; scheduleRender(); });
+
+  heartbeat();
+  App.hb = setInterval(heartbeat, 20000);
+  App.tick = setInterval(scheduleRender, 30000);
+  if (DB.impl.onDisconnectSet) DB.impl.onDisconnectSet('presence/' + key, 0);
+  return true;
+}
+function heartbeat() { if (App.key) DB.set('presence/' + App.key, now()); }
+
+function logout() {
+  if (App.key) DB.set('presence/' + App.key, 0);
+  App.unsubs.forEach(u => { try { u(); } catch (e) { /* */ } });
+  App.unsubs = [];
+  clearInterval(App.hb); clearInterval(App.tick);
+  ViewSubs.begin(); ViewSubs.end();
+  localStorage.removeItem(SESSION_KEY);
+  Object.assign(App, { key: null, me: null, users: {}, presence: {}, convMeta: {}, myConvs: {}, reads: {}, notifs: {}, idRequests: {}, needsPwChange: false });
+  App.seenNotifs = new Set();
+  closeModal();
+  lastSig = null;
+  location.hash = '#/login';
+  scheduleRender();
+}
+
+/* ---------- Alertes temps réel ---------- */
+function browserNotify(title, body, link) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+  try { const n = new Notification(title, { body }); n.onclick = () => { window.focus(); if (link) go(link); n.close(); }; } catch (e) { /* */ }
+}
+function handleNewMessages(meta) {
+  const prev = App.convMeta || {};
+  for (const [id, m] of Object.entries(meta)) {
+    if (!m || m.lastFrom === App.key || m.lastTs <= App.bootTs) continue;
+    if (prev[id] && prev[id].lastTs >= m.lastTs) continue;
+    const info = convInfo(id);
+    if (!info || (info.type === 'channel' && !canAccess(App.me, info.ch))) continue;
+    const r = route();
+    const viewing = r.page === 'messages' && r.arg === id && document.visibilityState === 'visible';
+    if (viewing) continue;
+    const who = displayName(userOf(m.lastFrom));
+    const title = info.type === 'dm' ? who : `${who} dans ${info.name}`;
+    toast(m.lastText, 'msg', { title, onClick: () => go('#/messages/' + id) });
+    browserNotify(title, m.lastText, '#/messages/' + id);
+  }
+}
+function handleNewNotifs(list) {
+  for (const [id, n] of Object.entries(list)) {
+    if (App.seenNotifs.has(id)) continue;
+    App.seenNotifs.add(id);
+    if (n.read || n.ts <= App.bootTs) continue;
+    toast(n.text, 'info', { title: n.title, onClick: () => n.link && go(n.link) });
+    browserNotify(n.title, n.text, n.link);
+  }
+}
+
+/* ---------- Messagerie ---------- */
+async function sendMessage(convId, text) {
+  const ts = now();
+  await DB.push('messages/' + convId, { from: App.key, text, ts });
+  const upd = {
+    ['convMeta/' + convId]: { lastTs: ts, lastText: text.slice(0, 140), lastFrom: App.key },
+    [`reads/${App.key}/${convId}`]: ts,
+  };
+  if (convId.startsWith('dm_')) {
+    const parts = convId.slice(3).split('__');
+    const peer = parts[0] === App.key ? parts[1] : parts[0];
+    upd[`userConvs/${App.key}/${convId}`] = { with: peer };
+    upd[`userConvs/${peer}/${convId}`] = { with: App.key };
+  }
+  await DB.update('', upd);
+}
+function openDM(k) {
+  if (!k || k === App.key) return;
+  closeModal();
+  const id = dmId(App.key, k);
+  if (!App.myConvs[id]) App.myConvs[id] = { with: k };
+  go('#/messages/' + id);
+}
+function newDMModal() {
+  const renderList = q => {
+    q = (q || '').toLowerCase();
+    const ks = Object.keys(App.users).filter(k => k !== App.key && (!q || displayName(App.users[k]).toLowerCase().includes(q) || App.users[k].pseudo.toLowerCase().includes(q)))
+      .sort((a, b) => (isOnline(b) - isOnline(a)) || displayName(App.users[a]).localeCompare(displayName(App.users[b])));
+    return ks.length ? `<ul class="people">${ks.slice(0, 40).map(k => personRow(k, `<span class="small ${isOnline(k) ? 'on-txt' : 'muted'}">${isOnline(k) ? 'En ligne' : ago(App.presence[k])}</span>`)).join('')}</ul>` : '<p class="empty">Aucun citoyen trouvé.</p>';
+  };
+  const m = openModal(`<h3>Nouveau message</h3>
+    <div class="search big">${icon('search', 16)}<input id="dm-search" placeholder="Rechercher un citoyen" autofocus></div>
+    <div class="dm-results">${renderList('')}</div>`);
+  $('#dm-search', m).addEventListener('input', e => { $('.dm-results', m).innerHTML = renderList(e.target.value); });
+}
+
+/* ---------- Actions (clics) ---------- */
+const Actions = Object.assign({
+  'logout': () => logout(),
+  'copy': el => copyText(el.dataset.text),
+  'close-modal': () => closeModal(),
+  'goto': el => { closeModal(); go(el.dataset.href); },
+  'dm': el => openDM(el.dataset.key),
+  'new-dm': () => newDMModal(),
+  'new-request': () => { App.ui.sentCode = null; scheduleRender(); },
+  'hier-tab': el => { App.ui.hierTab = el.dataset.tab; scheduleRender(); },
+  'ctrl-pick': el => { App.ui.ctrlKey = el.dataset.key; scheduleRender(); },
+  'toggle-theme': () => { localStorage.setItem('rpnet_theme', isDarkTheme() ? 'light' : 'dark'); applyTheme(); render(); },
+  'theme': el => { localStorage.setItem('rpnet_theme', el.dataset.theme); applyTheme(); scheduleRender(); },
+  'enable-notifs': async () => { if ('Notification' in window) { await Notification.requestPermission(); scheduleRender(); } },
+  'del-msg': async el => {
+    const conv = route().arg;
+    if (await confirmBox('Supprimer le message', 'Ce message sera supprimé pour tout le monde.', 'Supprimer', true)) DB.remove(`messages/${conv}/${el.dataset.id}`);
+  },
+  'req-license': async el => {
+    const lic = el.dataset.lic;
+    await DB.set(`users/${App.key}/licReq/${lic}`, now());
+    toast('Demande envoyée au staff.', 'ok');
+  },
+  'open-notifs': () => {
+    const list = Object.entries(App.notifs || {}).sort((a, b) => b[1].ts - a[1].ts);
+    openModal(`<div class="between"><h3>Notifications</h3><button class="icon-btn" data-action="close-modal">${icon('x')}</button></div>
+      ${list.length ? `<ul class="notif-list">${list.map(([, n]) => notifRow(n)).join('')}</ul>` : '<p class="empty">Aucune notification.</p>'}`);
+    const upd = {};
+    list.forEach(([id, n]) => { if (!n.read) upd[id + '/read'] = true; });
+    if (Object.keys(upd).length) DB.update('notifs/' + App.key, upd);
+  },
+  'more-menu': () => {
+    const r = route();
+    openModal(`<div class="between"><h3>Menu</h3><button class="icon-btn" data-action="close-modal">${icon('x')}</button></div>
+      <nav class="sheet-nav">${navItems().filter(n => !['home', 'messages', 'permis', 'id'].includes(n.id)).map(n => `<a href="#/${n.id}" data-action="goto" data-href="#/${n.id}" class="${r.page === n.id ? 'active' : ''}"><span class="app-ic" style="--c:${n.c}">${icon(n.icon, 16)}</span><span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}
+      <a href="#" data-action="logout"><span class="app-ic" style="--c:#ff453a">${icon('logout', 16)}</span><span>Se déconnecter</span></a></nav>`);
+  },
+}, AdminActions);
+
+/* ---------- Saisie en direct ---------- */
+const Inputs = {
+  'msg-search': el => { App.ui.msgSearch = el.value; scheduleRender(); },
+  'adm-search': el => { App.ui.admSearch = el.value; scheduleRender(); },
+  'ctrl-search': el => { App.ui.ctrlSearch = el.value; scheduleRender(); },
+  'ctrl-inf': el => { const o = el.selectedOptions[0]; const p = $('#ctrl-pts'); if (o && p) p.value = o.dataset.pts; },
+};
+
+/* ---------- Formulaires ---------- */
+const Forms = Object.assign({
+  'login': async f => {
+    const pseudo = f.pseudo.value.trim(), pw = f.password.value;
+    const key = keyOf(pseudo);
+    if (!await checkPassword(key, pw)) throw new Error('Pseudo ou mot de passe incorrect.');
+    const u = await DB.get('users/' + key);
+    if (!u) throw new Error('Compte introuvable.');
+    if (u.banned) throw new Error('Ce compte a été suspendu par le staff.');
+    await startSession(key);
+    go('#/home');
+    if (App.needsPwChange) setTimeout(firstPasswordModal, 300);
+  },
+  'first-pw': async f => {
+    const pw = f.pw.value, pw2 = f.pw2.value;
+    if (pw.length < 5) throw new Error('5 caractères minimum.');
+    if (pw !== pw2) throw new Error('Les mots de passe ne correspondent pas.');
+    await setPassword(App.key, pw, false);
+    App.needsPwChange = false;
+    closeModal(); toast('Mot de passe enregistré.', 'ok'); scheduleRender();
+  },
+  'change-pw': async f => {
+    const { current, pw, pw2 } = Object.fromEntries(new FormData(f));
+    if (!await checkPassword(App.key, current)) throw new Error('Mot de passe actuel incorrect.');
+    if (pw.length < 5) throw new Error('Le nouveau mot de passe doit faire au moins 5 caractères.');
+    if (pw !== pw2) throw new Error('Les deux mots de passe ne correspondent pas.');
+    await setPassword(App.key, pw, false);
+    App.needsPwChange = false;
+    f.reset(); toast('Mot de passe mis à jour.', 'ok'); scheduleRender();
+  },
+  'id-request': async f => {
+    const d = Object.fromEntries(new FormData(f));
+    ['nom', 'prenom', 'roblox'].forEach(k => { d[k] = (d[k] || '').trim(); });
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(d.roblox)) throw new Error('Pseudo Roblox invalide (3 à 20 caractères : lettres, chiffres, _).');
+    const key = keyOf(d.roblox);
+    if (await DB.get('users/' + key)) throw new Error('Un compte existe déjà avec ce pseudo Roblox.');
+    const reqs = await DB.get('requests/id') || {};
+    if (Object.values(reqs).some(r => r.status === 'pending' && keyOf(r.roblox) === key)) throw new Error('Une demande est déjà en cours pour ce pseudo Roblox.');
+    const code = genCode();
+    await DB.set('requests/id/' + code, { nom: d.nom, prenom: d.prenom, birth: d.birth, roblox: d.roblox, metier: d.metier, micro: d.micro, ts: now(), status: 'pending' });
+    App.ui.sentCode = code; App.ui.lastCode = code;
+    try { localStorage.setItem('rpnet_lastcode', code); } catch (e) { /* */ }
+    scheduleRender();
+  },
+  'track': async f => {
+    const code = f.code.value.trim().toUpperCase();
+    const r = await DB.get('requests/id/' + code);
+    App.ui.lastCode = code;
+    App.ui.track = r ? Object.assign({ code }, r) : 'notfound';
+    scheduleRender();
+  },
+  'send': async f => {
+    const input = f.text;
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    await sendMessage(f.dataset.conv, text);
+  },
+  'points': async (f, e) => {
+    const k = f.dataset.key, u = userOf(k);
+    const mode = (e.submitter && e.submitter.value) || 'remove';
+    const n = Math.max(1, Math.min(MAX_POINTS, parseInt(f.pts.value, 10) || 0));
+    const reason = mode === 'add' ? 'Restitution de points' : f.reason.value;
+    const comment = f.comment.value.trim();
+    const cur = u.points == null ? MAX_POINTS : u.points;
+    const next = mode === 'add' ? Math.min(MAX_POINTS, cur + n) : Math.max(0, cur - n);
+    if (next === cur) throw new Error(mode === 'add' ? 'Le solde est déjà au maximum.' : 'Le solde est déjà à zéro.');
+    const delta = next - cur;
+    await DB.set(`users/${k}/points`, next);
+    await DB.push('pointsLog/' + k, { delta, reason, comment, by: App.key, ts: now() });
+    const txt = delta < 0
+      ? `${-delta} point${delta < -1 ? 's' : ''} retiré${delta < -1 ? 's' : ''} — ${reason}. Nouveau solde : ${next}/${MAX_POINTS}.${next === 0 ? ' Votre permis est suspendu.' : ''}`
+      : `${delta} point${delta > 1 ? 's' : ''} restitué${delta > 1 ? 's' : ''}. Nouveau solde : ${next}/${MAX_POINTS}.`;
+    await notify(k, delta < 0 ? 'Retrait de points' : 'Points restitués', txt, '#/permis');
+    f.comment.value = '';
+    toast(`Solde de ${displayName(u)} : ${next}/${MAX_POINTS}.`, 'ok');
+  },
+}, AdminForms);
+
+function firstPasswordModal() {
+  openModal(`<div class="success-ic">${icon('key', 26)}</div><h3 class="center">Choisissez votre mot de passe</h3>
+    <p class="muted center">Vous êtes connecté avec un mot de passe provisoire. Remplacez-le par un mot de passe personnel.</p>
+    <form data-form="first-pw" class="form-stack">
+      <div class="field"><label for="fp-1">Nouveau mot de passe</label><input id="fp-1" name="pw" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="fp-2">Confirmation</label><input id="fp-2" name="pw2" type="password" autocomplete="new-password" required></div>
+      <p class="form-error"></p>
+      <div class="modal-actions"><button type="button" class="btn" data-action="close-modal">Plus tard</button><button class="btn btn-primary">Enregistrer</button></div>
+    </form>`);
+}
+
+/* ---------- Événements globaux ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const fn = Actions[el.dataset.action];
+  if (!fn) return;
+  e.preventDefault();
+  Promise.resolve().then(() => fn(el, e)).catch(err => { console.error(err); toast(err.message || 'Erreur', 'error'); });
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('form[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  const fn = Forms[f.dataset.form];
+  if (!fn) return;
+  const err = $('.form-error', f);
+  if (err) err.textContent = '';
+  const btns = $$('button:not([type=button])', f);
+  btns.forEach(b => { b.disabled = true; });
+  try { await fn(f, e); }
+  catch (ex) { console.error(ex); if (err) err.textContent = ex.message; else toast(ex.message, 'error'); }
+  finally { btns.forEach(b => { b.disabled = false; }); }
+});
+document.addEventListener('input', e => {
+  const el = e.target.closest('[data-input]');
+  if (el && Inputs[el.dataset.input]) Inputs[el.dataset.input](el, e);
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'import-file' || !e.target.files[0]) return;
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!data || typeof data !== 'object' || !data.users) throw new Error('Fichier invalide.');
+    if (!await confirmBox('Importer les données', 'Toutes les données actuelles seront remplacées par celles du fichier.', 'Importer', true)) return;
+    await DB.set('', data);
+    toast('Données importées.', 'ok');
+  } catch (ex) { toast(ex.message, 'error'); }
+  e.target.value = '';
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { heartbeat(); scheduleRender(); } });
+window.addEventListener('hashchange', () => { closeModal(); render(); });
+
+function applyTheme() {
+  const t = localStorage.getItem('rpnet_theme') || 'auto';
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+}
+
+/* ---------- Démarrage ---------- */
+(async function init() {
+  applyTheme();
+  const bd = $('.backdrop'); if (bd) bd.insertAdjacentHTML('beforeend', cityLayers());
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => scheduleRender());
+  try { App.ui.lastCode = localStorage.getItem('rpnet_lastcode') || ''; } catch (e) { /* */ }
+  await DB.init();
+  try { await ensureDefaultAdmin(); } catch (e) { console.error(e); }
+  const saved = localStorage.getItem(SESSION_KEY);
+  if (saved) await startSession(saved);
+  render();
+})();
