@@ -13,8 +13,16 @@ window.RP_CONFIG = {
   city: 'New York',                 // Ville du RP
   state: 'État de New York',        // Affiché sur la carte d'identité
 
-  firebase: null
-  /* Exemple :
+  firebase: {
+    apiKey: "AIzaSyCWz0rC7SLErFOrCW_bjpSjm128scgSROw",
+    authDomain: "empire-rp-f2808.firebaseapp.com",
+    databaseURL: "https://empire-rp-f2808-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "empire-rp-f2808",
+    storageBucket: "empire-rp-f2808.firebasestorage.app",
+    messagingSenderId: "669397068830",
+    appId: "1:669397068830:web:56cb41ccf10d09c369120f"
+  }
+  /* Exemple de format :
   firebase: {
     apiKey: "AIza...",
     authDomain: "mon-rp.firebaseapp.com",

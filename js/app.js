@@ -437,7 +437,7 @@ document.addEventListener('change', async e => {
     const data = JSON.parse(await e.target.files[0].text());
     if (!data || typeof data !== 'object' || !data.users) throw new Error('Fichier invalide.');
     if (!await confirmBox('Importer les données', 'Toutes les données actuelles seront remplacées par celles du fichier.', 'Importer', true)) return;
-    await DB.set('', data);
+    for (const k of DATA_ROOTS) await DB.set(k, data[k] || null);
     toast('Données importées.', 'ok');
   } catch (ex) { toast(ex.message, 'error'); }
   e.target.value = '';

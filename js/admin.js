@@ -3,6 +3,8 @@
  * Administration : demandes de carte d'identité, comptes, permis, données.
  * ========================================================================= */
 
+const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests'];
+
 function pendingCounts() {
   const id = Object.values(App.idRequests || {}).filter(r => r.status === 'pending').length;
   const permis = Object.values(App.users).reduce((n, u) => n + Object.keys(u.licReq || {}).length, 0);
@@ -210,7 +212,8 @@ const AdminActions = {
   },
 
   'export': async () => {
-    const data = await DB.get('');
+    const data = {};
+    for (const k of DATA_ROOTS) { const v = await DB.get(k); if (v != null) data[k] = v; }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

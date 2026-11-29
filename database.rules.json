@@ -1,0 +1,70 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      ".read": true,
+      "$user": {
+        ".write": true,
+        ".validate": "newData.child('pseudo').isString() && newData.child('pseudo').val().length <= 40"
+      }
+    },
+    "auth": {
+      ".read": true,
+      "$user": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['salt', 'hash'])"
+      }
+    },
+    "presence": {
+      ".read": true,
+      "$user": { ".write": true, ".validate": "newData.isNumber()" }
+    },
+    "messages": {
+      "$conv": {
+        ".read": true,
+        "$msg": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['from', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length <= 1000"
+        }
+      }
+    },
+    "convMeta": {
+      ".read": true,
+      "$conv": { ".write": true }
+    },
+    "userConvs": {
+      "$user": { ".read": true, ".write": true }
+    },
+    "reads": {
+      "$user": { ".read": true, ".write": true }
+    },
+    "notifs": {
+      "$user": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$notif": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['title', 'ts'])"
+        }
+      }
+    },
+    "pointsLog": {
+      "$user": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$entry": { ".write": true }
+      }
+    },
+    "requests": {
+      "id": {
+        ".read": true,
+        "$code": {
+          ".write": true,
+          ".validate": "$code.matches(/^ID-[A-Z0-9]{6}$/)"
+        }
+      }
+    }
+  }
+}

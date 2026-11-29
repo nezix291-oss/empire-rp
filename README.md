@@ -46,17 +46,20 @@ se modifie dans `js/data.js`. Le nom du serveur et la ville se règlent dans `js
 2. Dans le dépôt : **Settings → Pages → Source : Deploy from a branch**, branche `main`, dossier `/ (root)`.
 3. Le site est disponible à `https://<votre-pseudo>.github.io/<nom-du-depot>/`.
 
-## Activer le multijoueur (Firebase, gratuit)
+## Base de données Firebase (déjà configurée)
 
-Sans configuration, le site fonctionne en **mode local** : les données restent dans le navigateur
+Le site est relié au projet Firebase **Empire RP** (`empire-rp-f2808`, Realtime Database en Belgique).
+La configuration est dans `js/config.js` et les règles de sécurité appliquées sont dans
+`database.rules.json` (à recoller dans Firebase → Realtime Database → Règles si vous les modifiez).
+
+## Utiliser un autre projet Firebase
+
+Sans configuration (`firebase: null`), le site fonctionne en **mode local** : les données restent dans le navigateur
 de chaque personne, donc les joueurs ne se voient pas entre eux. Pour un vrai site partagé :
 
 1. Allez sur <https://console.firebase.google.com> → **Ajouter un projet**.
 2. Menu **Build → Realtime Database → Créer une base de données** (choisissez la région Europe).
-3. Onglet **Règles**, collez :
-   ```json
-   { "rules": { ".read": true, ".write": true } }
-   ```
+3. Onglet **Règles**, collez le contenu du fichier `database.rules.json` et cliquez sur **Publier**.
 4. **Paramètres du projet → Vos applications → Web (`</>`)** : enregistrez une application et
    copiez l'objet `firebaseConfig`.
 5. Collez-le dans `js/config.js` à la place de `firebase: null` (vérifiez que `databaseURL` est présent).
