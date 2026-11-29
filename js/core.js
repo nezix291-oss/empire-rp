@@ -213,14 +213,62 @@ function visibleRoles(u, viewer) {
   if (viewer && (seesSecrets(viewer) || viewer === u)) return all;
   return all.filter(r => !SECRET_ROLES.includes(r));
 }
+/* ---------- Branches (métiers / organisations) ----------
+ * Chaque branche n'est visible que par ses membres. Le staff voit tout.
+ * Les infiltrés voient aussi tout (en lecture seule hors de leur propre branche). */
+const isInfiltre = u => !!u && (hasRole(u, 'Infiltré') || hasRole(u, 'Chef métiers Infiltré') || !!(u.grades || {}).inf);
+function inBranch(u, f) {
+  const F = FACTIONS[f];
+  if (!u || !F) return false;
+  if ((u.grades || {})[f]) return true;
+  return (F.roles || []).some(r => hasRole(u, r)) || (!!F.chef && hasRole(u, F.chef));
+}
+function canSeeBranch(u, f) {
+  if (!u || !FACTIONS[f]) return false;
+  if (isStaff(u) || inBranch(u, f)) return true;
+  return isInfiltre(u);
+}
+function nativeAccess(u, ch) {
+  if (ch.all) return true;
+  return (ch.roles || []).some(r => hasRole(u, r)) || (ch.factions || []).some(f => (u.grades || {})[f]);
+}
 function canAccess(u, ch) {
   if (!u || !ch) return false;
   if (isStaff(u)) return true;
   if (ch.staffOnly) return false;
-  if (ch.all) return true;
-  return (ch.roles || []).some(r => hasRole(u, r)) || (ch.factions || []).some(f => (u.grades || {})[f]);
+  return nativeAccess(u, ch) || isInfiltre(u);
 }
-const canWrite = (u, ch) => ch.write === 'staff' ? isStaff(u) : canAccess(u, ch);
+function canWrite(u, ch) {
+  if (ch.write === 'staff') return isStaff(u);
+  return isStaff(u) || (!ch.staffOnly && nativeAccess(u, ch));
+}
+
+/* Grades : index (0 = plus haut). Le grade "alt" a le même rang que son équivalent. */
+function rankList(f) {
+  const out = []; let i = 0;
+  FACTIONS[f].groups.forEach((g, gi) => g.ranks.forEach(r => {
+    out.push({ n: r.n, i, g: gi });
+    if (r.alt) out.push({ n: r.alt, i, g: gi, alt: true });
+    i++;
+  }));
+  return out;
+}
+function rankIndex(f, name) { const r = rankList(f).find(x => x.n === name); return r ? r.i : Infinity; }
+/* Peut gérer une branche : staff, chef métier de la branche, ou membre du premier groupe (haut commandement). */
+function canManage(u, f) {
+  const F = FACTIONS[f];
+  if (!u || !F) return false;
+  if (isStaff(u) || (F.chef && hasRole(u, F.chef))) return true;
+  const g = (u.grades || {})[f];
+  const r = g && rankList(f).find(x => x.n === g);
+  return !!r && r.g === 0;
+}
+/* Rang à partir duquel le gestionnaire peut agir (-1 = aucune limite). */
+function manageCeiling(u, f) {
+  const F = FACTIONS[f];
+  if (isStaff(u) || (F.chef && hasRole(u, F.chef))) return -1;
+  return rankIndex(f, (u.grades || {})[f]);
+}
 
 function displayName(u) {
   if (!u) return 'Compte supprimé';
@@ -366,6 +414,9 @@ const ICONS = {
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/>',
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  up: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
+  down: '<path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
 };
 const icon = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const logo = (s = 32) => `<svg class="logo" width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M16 7.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L16 20.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="var(--logo-fg)"/></svg>`;

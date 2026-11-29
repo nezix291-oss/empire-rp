@@ -295,7 +295,7 @@ Pages.messages = {
         ${writable ? `<form class="composer" data-form="send" data-conv="${esc(r.arg)}">
           <input id="chat-input" name="text" autocomplete="off" maxlength="1000" placeholder="${open.type === 'dm' ? 'Message' : 'Message dans ' + esc(open.name)}">
           <button class="send-btn" title="Envoyer">${icon('send', 18)}</button></form>`
-          : `<div class="composer readonly">${icon('lock', 16)} Lecture seule — seul le staff peut publier ici.</div>`}`;
+          : `<div class="composer readonly">${icon('lock', 16)} ${open.ch.write === 'staff' ? 'Lecture seule — seul le staff peut publier ici.' : 'Lecture seule — vous écoutez ce canal sans en faire partie.'}</div>`}`;
     }
     return `<div class="msg-layout ${open && allowed ? 'has-chat' : ''}"><aside class="conv-list">${list}</aside><section class="chat">${chat}</section></div>`;
   },
@@ -348,10 +348,10 @@ Pages.hierarchy = {
         sections: [['Fondation', ['Fondateur', 'Co-Fondateur']], ['Administration', ['admin']], ['Mairie', ['Maire']],
           ['Chefs métiers', ROLE_GROUPS[1].roles.map(r => r[0]).filter(r => seesSecrets(App.me) || !SECRET_ROLES.includes(r))]] },
     };
-    const tabs = Object.entries(FACTIONS).filter(([, f]) => !f.secret || seesSecrets(App.me))
-      .map(([id, f]) => [id, (f.secret ? icon('lock', 13) + ' ' : '') + esc(f.tab || (id === 'usg' ? 'Gouvernement' : id === 'hl' ? 'Hors-la-loi' : f.short))])
+    const tabs = Object.entries(FACTIONS).filter(([id]) => canSeeBranch(App.me, id))
+      .map(([id, f]) => [id, (f.secret ? icon('lock', 13) + ' ' : '') + esc(f.tab || f.short)])
       .concat(Object.entries(ROLE_TABS).map(([id, t]) => [id, t.label]));
-    const tab = tabs.some(t => t[0] === App.ui.hierTab) ? App.ui.hierTab : 'nypd';
+    const tab = tabs.some(t => t[0] === App.ui.hierTab) ? App.ui.hierTab : tabs[0][0];
     let body;
     if (ROLE_TABS[tab]) {
       const t = ROLE_TABS[tab];

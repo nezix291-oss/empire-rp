@@ -65,6 +65,13 @@
           ".validate": "$code.matches(/^ID-[A-Z0-9]{6}$/)"
         }
       }
+    },
+    "promotions": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['faction', 'user', 'type', 'ts'])"
+      }
     }
   }
 }

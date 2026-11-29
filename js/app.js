@@ -110,6 +110,7 @@ function navItems() {
     { id: 'home', label: 'Accueil', icon: 'home', c: '#0a84ff' },
     { id: 'messages', label: 'Messages', icon: 'msg', c: '#30d158', badge: totalUnread() },
     { id: 'hierarchy', label: 'Hiérarchie', icon: 'layers', c: '#0a6fb5' },
+    { id: 'promotions', label: 'Promotions', icon: 'trend', c: '#30b0c7' },
     { id: 'permis', label: 'Permis', icon: 'car', c: '#ff453a' },
     { id: 'id', label: 'Carte d\'identité', icon: 'id', c: '#636366' },
     { id: 'rules', label: 'Règlement', icon: 'book', c: '#2bb5a0' },

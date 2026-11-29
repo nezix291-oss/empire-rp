@@ -40,7 +40,7 @@ const METIERS = [
 /* Hiérarchies. "alt" = grade équivalent dans l'unité d'élite. */
 const FACTIONS = {
   nypd: {
-    name: 'New York Police Department', short: 'NYPD', altLabel: 'Unité d\'élite',
+    name: 'New York Police Department', short: 'NYPD', altLabel: 'Unité d\'élite', roles: ['Policier'], chef: 'Chef métiers Policier',
     desc: 'Les forces de l\'ordre de la ville. Chaque grade a son équivalent dans l\'unité d\'élite.',
     groups: [
       { name: 'Haut Commandement', ranks: [
@@ -57,7 +57,7 @@ const FACTIONS = {
     ],
   },
   ems: {
-    name: 'Pompiers & Services Médicaux d\'Urgence', short: 'EMS', tab: 'Pompiers/EMS',
+    name: 'Pompiers & Services Médicaux d\'Urgence', short: 'EMS', tab: 'Pompiers/EMS', roles: ['Pompier/EMS'], chef: 'Chef métiers Pompier',
     desc: 'Secours, lutte contre les incendies et soins d\'urgence. Ils sauvent des vies, pas de camp.',
     groups: [
       { name: 'Direction', ranks: [{ n: 'Directeur des secours', d: 'Dirige l\'ensemble des pompiers et EMS' }, { n: 'Directeur adjoint' }] },
@@ -67,7 +67,7 @@ const FACTIONS = {
     ],
   },
   gdc: {
-    name: 'Agence de protection rapprochée', short: 'GDC', tab: 'Garde du corps',
+    name: 'Agence de protection rapprochée', short: 'GDC', tab: 'Garde du corps', roles: ['Garde du corps'], chef: 'Chef métiers Garde du corps',
     desc: 'Protection des personnalités : maire, chefs d\'entreprise, fortunes de la ville.',
     groups: [
       { name: 'Direction', ranks: [{ n: 'Directeur de la sécurité', d: 'Responsable de l\'agence' }, { n: 'Directeur adjoint' }] },
@@ -76,7 +76,7 @@ const FACTIONS = {
     ],
   },
   gf: {
-    name: 'Garde-frontières', short: 'G.F', tab: 'Garde-frontières',
+    name: 'Garde-frontières', short: 'G.F', tab: 'Garde-frontières', roles: ['Garde frontières'],
     desc: 'Contrôle des entrées et sorties de la ville, lutte contre la contrebande.',
     groups: [
       { name: 'Commandement', ranks: [{ n: 'Commandant des frontières' }, { n: 'Commandant adjoint' }] },
@@ -85,7 +85,7 @@ const FACTIONS = {
     ],
   },
   inf: {
-    name: 'Unité d\'infiltration', short: 'INF', tab: 'Infiltrés', secret: true,
+    name: 'Unité d\'infiltration', short: 'INF', tab: 'Infiltrés', secret: true, roles: ['Infiltré'], chef: 'Chef métiers Infiltré',
     desc: 'Agents sous couverture. Cette page est confidentielle : ne rien divulguer.',
     groups: [
       { name: 'Direction', ranks: [{ n: 'Directeur des opérations' }, { n: 'Officier traitant', d: 'Supervise les agents sur le terrain' }] },
@@ -93,7 +93,7 @@ const FACTIONS = {
     ],
   },
   hl: {
-    name: 'Hors-la-loi', short: 'H.L',
+    name: 'Hors-la-loi', short: 'H.L', tab: 'Hors-la-loi', roles: ['Hors-la-loi'], chef: 'Chef métiers Hors-la-loi',
     desc: 'L\'organisation criminelle de la ville. Discipline, loyauté, silence.',
     groups: [
       { name: 'Ω · Haut Commandement', ranks: [{ n: 'Maréchal' }, { n: 'Général' }] },
@@ -116,7 +116,7 @@ const FACTIONS = {
     ],
   },
   usg: {
-    name: 'United States Government', short: 'U.S.G',
+    name: 'United States Government', short: 'U.S.G', tab: 'Gouvernement', roles: ['Maire'],
     desc: 'Supervise les forces de l\'ordre et le respect des procédures.',
     groups: [
       { name: 'Gouvernement', ranks: [
