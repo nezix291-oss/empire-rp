@@ -185,7 +185,11 @@ Pages.home = {
     const sky = hour < 6 || hour >= 20 ? 'night' : (hour < 9 || hour >= 17) ? 'dusk' : 'day';
     const lic = Object.keys(me.licenses || {});
     const pts = me.points == null ? MAX_POINTS : me.points;
+    const pinned = (App.config || {}).pinned;
+    const absents = Object.keys(App.users).filter(k => k !== App.key && isAbsent(App.users[k]) && (isStaff(me) || Object.keys(FACTIONS).some(f => inBranch(App.users[k], f) && inBranch(me, f))));
+    const nextEvents = Object.values(sub('events', { limit: 100 }).data || {}).filter(e => (e.faction === 'all' || canSeeBranch(me, e.faction)) && new Date(e.when).getTime() > now() - 3600000).sort((a, b) => a.when.localeCompare(b.when)).slice(0, 3);
     return `
+    ${pinned && pinned.text ? `<section class="card pinned">${icon('bell', 18)}<div><strong>Message du staff</strong><p>${esc(pinned.text)}</p></div></section>` : ''}
     <section class="hero-banner dark-scope sky-${sky}">
       ${sky !== 'day' ? stars(50) : ''}
       ${cityLayers()}
@@ -229,13 +233,19 @@ Pages.home = {
         ${notifs.length ? `<ul class="notif-list">${notifs.map(([, n]) => notifRow(n)).join('')}</ul>` : '<p class="empty">Rien de nouveau.</p>'}
       </section>
     </div>
+    ${nextEvents.length || absents.length ? `<div class="grid g-2">
+      ${nextEvents.length ? `<section class="card"><div class="card-head"><h3>${icon('calendar', 18)} Prochains événements</h3><a class="link" href="#/events">Tout voir</a></div>
+        <ul class="people">${nextEvents.map(e => `<li class="person" data-action="goto" data-href="#/events"><span class="mini-date">${new Date(e.when).getDate()}<small>${new Date(e.when).toLocaleDateString('fr-FR', { month: 'short' })}</small></span><div class="person-txt"><strong>${esc(e.title)}</strong><span>${new Date(e.when).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${e.place ? ' · ' + esc(e.place) : ''}</span></div></li>`).join('')}</ul></section>` : ''}
+      ${absents.length ? `<section class="card"><div class="card-head"><h3>${icon('clock', 18)} Absences en cours</h3><span class="muted small">${absents.length}</span></div>
+        <ul class="people">${absents.slice(0, 8).map(k => personRow(k, `<span class="small muted">jusqu'au ${fmtBirth(App.users[k].absence.to)}</span>`)).join('')}</ul></section>` : ''}
+    </div>` : ''}
     ${ann ? `<a class="card announce" href="#/messages/ch_annonces"><p class="eyebrow">Dernière annonce · ${ago(ann.lastTs)}</p><p class="announce-txt">${esc(ann.lastText)}</p></a>` : ''}`;
   },
 };
 
 function personRow(k, extra = '') {
   const u = userOf(k);
-  return `<li class="person" data-action="dm" data-key="${esc(k)}">${avatar(u, 36, k)}<div class="person-txt"><strong>${esc(displayName(u))}</strong><span>${esc(titleOf(u, App.me) || '@' + (u ? u.pseudo : k))}</span></div>${extra || `<span class="person-go">${icon('msg', 16)}</span>`}</li>`;
+  return `<li class="person" data-action="profile" data-key="${esc(k)}">${avatar(u, 36, k)}<div class="person-txt"><strong>${esc(displayName(u))}</strong><span>${esc(titleOf(u, App.me) || '@' + (u ? u.pseudo : k))}</span></div>${extra || `<button class="icon-btn person-go" data-action="dm" data-key="${esc(k)}" title="Message">${icon('msg', 16)}</button>`}</li>`;
 }
 function notifRow(n) {
   return `<li class="notif ${n.read ? '' : 'unread'}" ${n.link ? `data-action="goto" data-href="${esc(n.link)}"` : ''}><i class="notif-dot"></i><div><strong>${esc(n.title)}</strong><p>${esc(n.text)}</p><span>${ago(n.ts)}</span></div></li>`;
@@ -326,7 +336,7 @@ function renderMessages(msgs, type) {
     out += `<div class="msg ${mine ? 'mine' : 'theirs'} ${grouped ? 'grouped' : ''}">
       ${!mine && type === 'channel' ? `<div class="msg-av">${grouped ? '' : avatar(u, 30, m.from)}</div>` : ''}
       <div class="msg-body">
-        ${!mine && type === 'channel' && !grouped ? `<div class="msg-name"><strong>${esc(displayName(u))}</strong><span>${esc(titleOf(u, App.me))}</span></div>` : ''}
+        ${!mine && type === 'channel' && !grouped ? `<div class="msg-name"><strong class="link-name" data-action="profile" data-key="${esc(m.from)}">${esc(displayName(u))}</strong><span>${esc(titleOf(u, App.me))}</span></div>` : ''}
         <div class="bubble" title="${fmtTime(m.ts)}">${esc(m.text)}</div>
       </div>
       ${(mine || staff) ? `<button class="msg-del" data-action="del-msg" data-id="${esc(m.id)}" title="Supprimer">${icon('trash', 14)}</button>` : ''}
@@ -376,7 +386,7 @@ Pages.hierarchy = {
 };
 function memberChips(keys) {
   if (!keys.length) return '<span class="vacant">Vacant</span>';
-  return keys.map(k => `<span class="member" data-action="dm" data-key="${esc(k)}">${avatar(App.users[k], 24, k)}<span>${esc(displayName(App.users[k]))}</span></span>`).join('');
+  return keys.map(k => `<span class="member ${isAbsent(App.users[k]) ? 'absent' : ''}" data-action="profile" data-key="${esc(k)}" title="${isAbsent(App.users[k]) ? 'Absent' : ''}">${avatar(App.users[k], 24, k)}<span>${esc(displayName(App.users[k]))}</span></span>`).join('');
 }
 function rankRow(name, desc, keys, alt, color) {
   return `<div class="rank ${alt.length ? 'has-alt' : ''}">
@@ -404,12 +414,13 @@ Pages.permis = {
         <p class="muted">${suspended ? 'Votre solde est à zéro. Contactez la police ou le staff pour récupérer votre permis.' : `Il vous reste ${pts} point${pts > 1 ? 's' : ''} sur ${MAX_POINTS}.`}</p></div>
       </section>
       <section class="card">
-        <div class="card-head"><h3>Catégories</h3></div>
+        <div class="card-head"><h3>Catégories</h3><a class="btn btn-sm btn-ghost" href="#/code">${icon('file', 14)} Code de la route${(me.quiz || {}).passed ? ' ✓' : ''}</a></div>
         <ul class="lic-list">${LICENSES.map(l => {
           const has = (me.licenses || {})[l.id];
           const req = (me.licReq || {})[l.id];
           const right = has ? `<span class="pill ${suspended ? 'pill-danger' : 'pill-ok'}">${suspended ? 'Suspendu' : 'Obtenu'}</span>`
             : req ? '<span class="pill pill-neutral">En attente</span>'
+            : !(me.quiz || {}).passed ? '<a class="btn btn-sm" href="#/code">Passer le code</a>'
             : `<button class="btn btn-sm" data-action="req-license" data-lic="${l.id}">Demander</button>`;
           return `<li><span class="lic-badge ${has ? 'has' : ''}">${esc(l.id)}</span><div><strong>${esc(l.name)}</strong><span>${esc(l.desc)}${has && has.since ? ' · depuis le ' + fmtDate(has.since) : ''}</span></div>${right}</li>`;
         }).join('')}</ul>
@@ -537,7 +548,8 @@ Pages.settings = {
     const notifState = !('Notification' in window) ? 'unsupported' : Notification.permission;
     return `<div class="page-head"><h1>Réglages.</h1></div>
     <div class="settings">
-      <section class="card profile-card">${avatar(me, 64)}<div><h3>${esc(displayName(me))}</h3><span class="muted">@${esc(me.pseudo)} · membre depuis le ${fmtDate(me.createdAt || now())}</span></div></section>
+      <section class="card profile-card">${avatar(me, 64, App.key)}<div><h3>${esc(displayName(me))}</h3><span class="muted">@${esc(me.pseudo)} · membre depuis le ${fmtDate(me.createdAt || now())}</span></div></section>
+      ${profileSettings()}
       <section class="card">
         <h3 class="section-label">Mot de passe</h3>
         ${App.needsPwChange ? `<div class="notice inline">${icon('alert', 18)}<span>Vous utilisez un mot de passe provisoire. Choisissez le vôtre.</span></div>` : ''}

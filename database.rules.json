@@ -2,7 +2,6 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "users": {
       ".read": true,
       "$user": {
@@ -19,7 +18,10 @@
     },
     "presence": {
       ".read": true,
-      "$user": { ".write": true, ".validate": "newData.isNumber()" }
+      "$user": {
+        ".write": true,
+        ".validate": "newData.isNumber()"
+      }
     },
     "messages": {
       "$conv": {
@@ -32,13 +34,21 @@
     },
     "convMeta": {
       ".read": true,
-      "$conv": { ".write": true }
+      "$conv": {
+        ".write": true
+      }
     },
     "userConvs": {
-      "$user": { ".read": true, ".write": true }
+      "$user": {
+        ".read": true,
+        ".write": true
+      }
     },
     "reads": {
-      "$user": { ".read": true, ".write": true }
+      "$user": {
+        ".read": true,
+        ".write": true
+      }
     },
     "notifs": {
       "$user": {
@@ -54,7 +64,9 @@
       "$user": {
         ".read": true,
         ".write": "!newData.exists()",
-        "$entry": { ".write": true }
+        "$entry": {
+          ".write": true
+        }
       }
     },
     "requests": {
@@ -71,6 +83,62 @@
       "$id": {
         ".write": true,
         ".validate": "newData.hasChildren(['faction', 'user', 'type', 'ts'])"
+      }
+    },
+    "casier": {
+      "$user": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$id": {
+          ".write": true
+        }
+      }
+    },
+    "warns": {
+      "$user": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$id": {
+          ".write": true
+        }
+      }
+    },
+    "notes": {
+      "$user": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$id": {
+          ".write": true
+        }
+      }
+    },
+    "events": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
+    "ideas": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
+    "logs": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['text', 'ts'])"
+      }
+    },
+    "config": {
+      ".read": true,
+      "pinned": {
+        ".write": true
+      },
+      "webhook": {
+        ".write": true,
+        ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/(discord|discordapp)\\.com\\/api\\/webhooks\\//)"
       }
     }
   }

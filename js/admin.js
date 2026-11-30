@@ -3,7 +3,7 @@
  * Administration : demandes de carte d'identité, comptes, permis, données.
  * ========================================================================= */
 
-const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests', 'promotions'];
+const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests', 'promotions', 'casier', 'warns', 'notes', 'events', 'ideas', 'logs', 'config'];
 
 function pendingCounts() {
   const id = Object.values(App.idRequests || {}).filter(r => r.status === 'pending').length;
@@ -17,8 +17,8 @@ Pages.admin = {
     if (!isStaff(App.me)) return `<div class="card notice">${icon('lock')}<span>Accès réservé au staff.</span></div>`;
     const p = pendingCounts();
     const tab = App.ui.admTab;
-    const tabs = [['demandes', 'Cartes d\'identité', p.id], ['comptes', 'Comptes', 0], ['permis', 'Permis', p.permis], ['donnees', 'Données', 0]];
-    const body = { demandes: admRequests, comptes: admAccounts, permis: admPermis, donnees: admData }[tab] || admRequests;
+    const tabs = [['demandes', 'Cartes d\'identité', p.id], ['comptes', 'Comptes', 0], ['permis', 'Permis', p.permis], ['stats', 'Statistiques', 0], ['journal', 'Journal', 0], ['modeles', 'Modèles Discord', 0], ['config', 'Accueil & Discord', 0], ['donnees', 'Données', 0]];
+    const body = { demandes: admRequests, comptes: admAccounts, permis: admPermis, donnees: admData, stats: admStats, journal: admJournal, modeles: admModeles, config: admConfig }[tab] || admRequests;
     return `<div class="page-head between wrap"><div><p class="eyebrow">Staff</p><h1>Administration.</h1></div>
         <button class="btn btn-primary" data-action="adm-create">${icon('plus', 16)} Créer un compte</button></div>
       ${DB.mode === 'local' ? `<div class="card notice">${icon('alert')}<span><strong>Mode local</strong> — les données sont enregistrées uniquement dans ce navigateur. Configurez Firebase (voir README) pour que tous les joueurs partagent le même site.</span></div>` : ''}
@@ -145,6 +145,8 @@ const AdminActions = {
     }));
     await DB.update('requests/id/' + code, { status: 'approved', tempPassword: password, accountKey: key, by: App.key, doneTs: now() });
     await notify(key, 'Bienvenue à ' + CFG.city, 'Votre carte d\'identité a été délivrée. Pensez à personnaliser votre mot de passe dans les réglages.', '#/id');
+    logAction(`Carte d'identité acceptée : ${r.prenom} ${r.nom} (@${r.roblox}), métier ${r.metier}.`);
+    discord(TEMPLATES.bienvenue.make(`${r.prenom} ${r.nom}`, { extra: r.metier }));
     showPasswordModal('Compte créé', r.roblox, password, `<p class="muted small center">Le joueur peut aussi le récupérer lui-même avec son code de suivi <strong>${esc(code)}</strong>.</p>`);
   },
 
@@ -186,6 +188,7 @@ const AdminActions = {
     if (!await confirmBox('Nouveau mot de passe', `Générer un nouveau mot de passe pour ${u.pseudo} ? L'ancien ne fonctionnera plus.`, 'Générer')) return;
     const pw = genPassword();
     await setPassword(k, pw, true);
+    logAction(`Mot de passe réinitialisé pour @${u.pseudo}.`);
     showPasswordModal('Mot de passe réinitialisé', u.pseudo, pw);
   },
 
@@ -193,8 +196,9 @@ const AdminActions = {
     const k = el.dataset.key, u = userOf(k);
     if (!await confirmBox('Supprimer le compte', `Supprimer définitivement le compte de ${displayName(u)} (@${u.pseudo}) ? Cette action est irréversible.`, 'Supprimer', true)) return;
     const upd = {};
-    ['users', 'auth', 'presence', 'notifs', 'userConvs', 'reads', 'pointsLog'].forEach(p => { upd[p + '/' + k] = null; });
+    ['users', 'auth', 'presence', 'notifs', 'userConvs', 'reads', 'pointsLog', 'casier', 'warns', 'notes'].forEach(p => { upd[p + '/' + k] = null; });
     await DB.update('', upd);
+    logAction(`Compte supprimé : ${displayName(u)} (@${u.pseudo}).`);
     toast('Compte supprimé.', 'ok');
   },
 
@@ -202,12 +206,16 @@ const AdminActions = {
     const { key, lic } = el.dataset;
     await DB.update('users/' + key, { ['licenses/' + lic]: { since: now(), by: App.key }, ['licReq/' + lic]: null });
     await notify(key, 'Permis accordé', `Votre ${(LICENSES.find(l => l.id === lic) || {}).name || lic} vous a été délivré.`, '#/permis');
+    const L = (LICENSES.find(l => l.id === lic) || {}).name || lic;
+    logAction(`${L} accordé à ${displayName(userOf(key))}.`);
+    discord(TEMPLATES.permis.make(displayName(userOf(key)), { extra: L }));
     toast('Permis accordé.', 'ok');
   },
   'lic-reject': async el => {
     const { key, lic } = el.dataset;
     await DB.remove(`users/${key}/licReq/${lic}`);
     await notify(key, 'Demande de permis refusée', `Votre demande de ${(LICENSES.find(l => l.id === lic) || {}).name || lic} a été refusée. Rapprochez-vous du staff.`, '#/permis');
+    logAction(`Demande de permis ${lic} refusée pour ${displayName(userOf(key))}.`);
     toast('Demande refusée.');
   },
 
@@ -227,11 +235,13 @@ const AdminForms = {
     const d = Object.fromEntries(new FormData(f));
     const p = profileFromMetier(d.metier);
     const { password } = await createAccount(d.pseudo, Object.assign(p, { prenom: d.prenom.trim(), nom: d.nom.trim(), roblox: d.pseudo.trim() }));
+    logAction(`Compte créé : @${d.pseudo.trim()}.`);
     showPasswordModal('Compte créé', d.pseudo.trim(), password);
   },
   'req-reject': async f => {
     const code = f.dataset.code;
     await DB.update('requests/id/' + code, { status: 'rejected', reason: f.reason.value.trim(), by: App.key, doneTs: now() });
+    logAction(`Carte d'identité refusée (${code}) : ${f.reason.value.trim()}`);
     closeModal(); toast('Demande refusée.');
   },
   'adm-edit': async f => {
@@ -256,6 +266,7 @@ const AdminForms = {
       await DB.push('pointsLog/' + k, { delta: points - (u.points == null ? MAX_POINTS : u.points), reason: 'Ajustement administratif', by: App.key, ts: now() });
     }
     await DB.update('users/' + k, upd);
+    logAction(`Compte modifié : ${displayName(u)} (@${u.pseudo})${upd.banned && !u.banned ? ' — banni' : ''}.`);
     closeModal(); toast('Compte mis à jour.', 'ok');
   },
   'announce': async f => {
@@ -263,6 +274,8 @@ const AdminForms = {
     if (!text) return;
     await sendMessage('ch_annonces', text);
     await Promise.all(Object.keys(App.users).filter(k => k !== App.key).map(k => notify(k, 'Nouvelle annonce', text.slice(0, 140), '#/messages/ch_annonces')));
+    logAction('Annonce publiée.');
+    discord(`📢 **Annonce** — ${text}`);
     f.reset(); toast('Annonce publiée.', 'ok');
   },
 };

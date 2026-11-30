@@ -464,7 +464,10 @@ function initials(u) {
 function avatar(u, size = 36, key) {
   const k = key || (u ? keyOf(u.pseudo) : '');
   const dot = k ? `<i class="presence ${isOnline(k) ? 'on' : ''}"></i>` : '';
-  return `<span class="avatar" style="--s:${size}px">${esc(initials(u))}${dot}</span>`;
+  if (u && typeof u.photo === 'string' && u.photo.startsWith('data:image/'))
+    return `<span class="avatar has-photo" style="--s:${size}px"><img src="${esc(u.photo)}" alt="" loading="lazy">${dot}</span>`;
+  const bg = u && /^#[0-9a-f]{6}$/i.test(u.color || '') ? `;background:${u.color}` : '';
+  return `<span class="avatar" style="--s:${size}px${bg}">${esc(initials(u))}${dot}</span>`;
 }
 function roleChip(r) {
   return `<span class="chip"><i class="role-dot" style="background:${ROLE_COLORS[r] || '#8e8e93'}"></i>${esc(r)}</span>`;

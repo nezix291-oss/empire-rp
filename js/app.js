@@ -111,8 +111,11 @@ function navItems() {
     { id: 'messages', label: 'Messages', icon: 'msg', c: '#30d158', badge: totalUnread() },
     { id: 'hierarchy', label: 'Hiérarchie', icon: 'layers', c: '#0a6fb5' },
     { id: 'promotions', label: 'Promotions', icon: 'trend', c: '#30b0c7' },
+    { id: 'events', label: 'Événements', icon: 'calendar', c: '#d63a3a' },
     { id: 'permis', label: 'Permis', icon: 'car', c: '#ff453a' },
     { id: 'id', label: 'Carte d\'identité', icon: 'id', c: '#636366' },
+    { id: 'classement', label: 'Classement', icon: 'trophy', c: '#b8912f' },
+    { id: 'ideas', label: 'Boîte à idées', icon: 'bulb', c: '#2e9d4f' },
     { id: 'rules', label: 'Règlement', icon: 'book', c: '#2bb5a0' },
   ];
   if (isRich(me) || isStaff(me)) items.push({ id: 'cercle', label: 'Cercle privé', icon: 'diamond', c: '#1d1d1f' });
@@ -133,7 +136,7 @@ function shell(r) {
     <aside class="sidebar">
       <a class="side-brand" href="#/home">${logo(30)}<div><strong>${esc(CFG.serverName)}</strong><span>Portail citoyen</span></div></a>
       <nav class="side-nav">${nav.map(n => `<a href="#/${n.id}" class="nav-item ${r.page === n.id ? 'active' : ''}"><span class="app-ic" style="--c:${n.c}">${icon(n.icon, 16)}</span><span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}</nav>
-      <div class="side-me">${avatar(me, 36, App.key)}<div class="side-me-txt"><strong>${esc(displayName(me))}</strong><span>${esc(titleOf(me, me) || '@' + me.pseudo)}</span></div>
+      <div class="side-me"><a class="side-me-link" href="#/profil/${esc(App.key)}" title="Mon profil">${avatar(me, 36, App.key)}<div class="side-me-txt"><strong>${esc(displayName(me))}</strong><span>${esc(titleOf(me, me) || '@' + me.pseudo)}</span></div></a>
         <button class="icon-btn" data-action="logout" title="Se déconnecter">${icon('logout', 18)}</button></div>
     </aside>
     <div class="main-col">
@@ -141,6 +144,7 @@ function shell(r) {
         <div class="topbar-title">${esc(page.title(r))}</div>
         <div class="topbar-actions">
           ${DB.mode === 'local' ? '<span class="mode-pill" title="Les données restent dans ce navigateur">Mode local</span>' : ''}
+          <button class="search-btn" data-action="open-search" title="Rechercher (Ctrl + K)">${icon('search', 15)}<span>Rechercher</span><kbd>Ctrl K</kbd></button>
           ${themeToggle()}
           <button class="icon-btn bell" data-action="open-notifs" title="Notifications">${icon('bell')}${unreadN ? `<em class="dot-badge">${unreadN > 9 ? '9+' : unreadN}</em>` : ''}</button>
         </div>
@@ -169,8 +173,10 @@ async function startSession(key) {
     const fresh = App.users[App.key];
     if (!fresh || fresh.banned) { toast(fresh ? 'Votre compte a été suspendu.' : 'Votre compte a été supprimé.', 'error'); logout(); return; }
     App.me = fresh;
+    applyAccent();
     scheduleRender();
   });
+  on('config', v => { App.config = v || {}; scheduleRender(); });
   on('presence', v => { App.presence = v || {}; scheduleRender(); });
   on('convMeta', v => { handleNewMessages(v || {}); App.convMeta = v || {}; scheduleRender(); });
   on('userConvs/' + key, v => { App.myConvs = v || {}; scheduleRender(); });
@@ -195,6 +201,8 @@ function logout() {
   localStorage.removeItem(SESSION_KEY);
   Object.assign(App, { key: null, me: null, users: {}, presence: {}, convMeta: {}, myConvs: {}, reads: {}, notifs: {}, idRequests: {}, needsPwChange: false });
   App.seenNotifs = new Set();
+  App.config = {};
+  applyAccent();
   closeModal();
   lastSig = null;
   location.hash = '#/login';
@@ -240,6 +248,9 @@ async function sendMessage(convId, text) {
     ['convMeta/' + convId]: { lastTs: ts, lastText: text.slice(0, 140), lastFrom: App.key },
     [`reads/${App.key}/${convId}`]: ts,
   };
+  const st = (App.me && App.me.stats) || {};
+  const ym = monthKey();
+  upd[`users/${App.key}/stats`] = { msgs: (st.msgs || 0) + 1, month: { ym, n: (st.month && st.month.ym === ym ? st.month.n : 0) + 1 } };
   if (convId.startsWith('dm_')) {
     const parts = convId.slice(3).split('__');
     const peer = parts[0] === App.key ? parts[1] : parts[0];
@@ -390,6 +401,7 @@ const Forms = Object.assign({
       : `${delta} point${delta > 1 ? 's' : ''} restitué${delta > 1 ? 's' : ''}. Nouveau solde : ${next}/${MAX_POINTS}.`;
     await notify(k, delta < 0 ? 'Retrait de points' : 'Points restitués', txt, '#/permis');
     f.comment.value = '';
+    logAction(`${delta < 0 ? 'Retrait' : 'Restitution'} de ${Math.abs(delta)} point(s) pour ${displayName(u)} : ${reason}.`);
     toast(`Solde de ${displayName(u)} : ${next}/${MAX_POINTS}.`, 'ok');
   },
 }, AdminForms);
@@ -454,6 +466,10 @@ function applyTheme() {
 }
 
 /* ---------- Démarrage ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 (async function init() {
   applyTheme();
   const bd = $('.backdrop'); if (bd) bd.insertAdjacentHTML('beforeend', cityLayers());

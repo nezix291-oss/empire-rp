@@ -136,6 +136,8 @@ Object.assign(Forms, {
       renvoi: `Vous ne faites plus partie de ${branchLabel(fid)}.`,
     }[type];
     await notify(k, PROMO_TYPES[type].label, txt + (reason ? ` Motif : ${reason}` : ''), '#/promotions');
+    logAction(`${PROMO_TYPES[type].label} : ${displayName(u)} (${branchLabel(fid)}) ${from || '—'} → ${to || '—'}.`);
+    if (!F.secret) discord(TEMPLATES[type].make(displayName(u), { extra: type === 'recrutement' || type === 'renvoi' ? branchLabel(fid) : `${to} (${branchLabel(fid)})`, reason }));
     f.user.value = ''; f.grade.value = ''; f.reason.value = '';
     toast(`${PROMO_TYPES[type].label} enregistrée pour ${displayName(u)}.`, 'ok');
   },
