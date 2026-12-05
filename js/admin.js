@@ -3,7 +3,7 @@
  * Administration : demandes de carte d'identité, comptes, permis, données.
  * ========================================================================= */
 
-const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests', 'promotions', 'casier', 'warns', 'notes', 'events', 'ideas', 'logs', 'config', 'applications', 'service', 'calls', 'wanted', 'reports', 'gallery', 'news', 'cases', 'bank', 'bankReq', 'bankLog', 'radio', 'radioLive', 'properties'];
+const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests', 'promotions', 'casier', 'warns', 'notes', 'events', 'ideas', 'logs', 'config', 'applications', 'service', 'calls', 'wanted', 'reports', 'gallery', 'news', 'cases', 'bank', 'bankReq', 'bankLog', 'accounts', 'logins', 'radio', 'radioLive', 'properties'];
 
 function pendingCounts() {
   const id = Object.values(App.idRequests || {}).filter(r => r.status === 'pending').length;
@@ -196,7 +196,9 @@ const AdminActions = {
     const k = el.dataset.key, u = userOf(k);
     if (!await confirmBox('Supprimer le compte', `Supprimer définitivement le compte de ${displayName(u)} (@${u.pseudo}) ? Cette action est irréversible.`, 'Supprimer', true)) return;
     const upd = {};
-    ['users', 'auth', 'presence', 'notifs', 'userConvs', 'reads', 'pointsLog', 'casier', 'warns', 'notes'].forEach(p => { upd[p + '/' + k] = null; });
+    ['users', 'auth', 'accounts', 'presence', 'notifs', 'userConvs', 'reads', 'pointsLog', 'casier', 'warns', 'notes', 'bank', 'bankLog', 'service'].forEach(p => { upd[p + '/' + k] = null; });
+    const acc = await DB.get('accounts/' + k);
+    if (acc && acc.uid) upd['logins/' + acc.uid] = null;
     await DB.update('', upd);
     logAction(`Compte supprimé : ${displayName(u)} (@${u.pseudo}).`);
     toast('Compte supprimé.', 'ok');
@@ -260,7 +262,7 @@ const AdminForms = {
       prenom: fd.get('prenom').trim(), nom: fd.get('nom').trim(), birth: fd.get('birth'), metier: fd.get('metier'), micro: fd.get('micro'),
       grades, roles: fd.getAll('roles'), licenses, licReq, points,
     };
-    if (k !== 'admin') upd.isAdmin = fd.get('isAdmin') === 'on';
+    if (k !== 'admin') upd.isAdmin = fd.get('isAdmin') === 'on' || upd.roles.some(r => STAFF_ROLES.includes(r));
     if (k !== 'admin' && k !== App.key) upd.banned = fd.get('banned') === 'on';
     if (points !== (u.points == null ? MAX_POINTS : u.points)) {
       await DB.push('pointsLog/' + k, { delta: points - (u.points == null ? MAX_POINTS : u.points), reason: 'Ajustement administratif', by: App.key, ts: now() });

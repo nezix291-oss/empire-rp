@@ -1,0 +1,78 @@
+/* Génère database.rules.json à partir des branches et grades de js/data.js.
+   Lancer : node tools/build-rules.js */
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const root = path.join(__dirname, '..');
+const ctx = {};
+vm.runInNewContext(fs.readFileSync(path.join(root, 'js/data.js'), 'utf8') + '\n;this.FACTIONS = FACTIONS;', ctx);
+const F = ctx.FACTIONS;
+
+const ME = "root.child('logins/' + auth.uid).val()";
+const MY = p => `root.child('users/' + ${ME} + '/${p}')`;
+const AUTH = `(auth != null && root.child('logins/' + auth.uid).exists() && ${MY('banned')}.val() !== true)`;
+const OWNER = k => `${k} === ${ME}`;
+const or = a => a.length ? '(' + a.join(' || ') + ')' : 'false';
+const hasRole = r => or(Array.from({ length: 15 }, (_, i) => `${MY('roles/' + i)}.val() === '${r.replace(/'/g, "\'")}'`));
+const gradeIn = (f, names) => or(names.map(n => `${MY('grades/' + f)}.val() === '${n.replace(/'/g, "\'")}'`));
+const ranksOf = (f, groups) => F[f].groups.filter((g, i) => groups.includes(i)).flatMap(g => g.ranks.flatMap(r => r.alt ? [r.n, r.alt] : [r.n]));
+const inBranch = f => or([`${MY('grades/' + f)}.exists()`, ...(F[f].roles || []).map(hasRole), ...(F[f].chef ? [hasRole(F[f].chef)] : [])]);
+const manager = f => or([gradeIn(f, ranksOf(f, [0])), ...(F[f].chef ? [hasRole(F[f].chef)] : [])]);
+const anyManager = or(Object.keys(F).map(manager));
+const POLICE = or([hasRole('Policier'), hasRole('Chef métiers Policier'), `${MY('grades/nypd')}.exists()`]);
+const JUSTICE = inBranch('justice');
+const INSTRUCTOR = inBranch('autoecole');
+const BANKER = inBranch('banque');
+const BANK_BOSS = gradeIn('banque', ranksOf('banque', [0, 1]));
+const BANK_DIR = gradeIn('banque', ranksOf('banque', [0]));
+const and = (...a) => a.join(' && ');
+
+const open = { '.read': AUTH, '.write': AUTH };
+const ownerOnly = { '.write': and(AUTH, OWNER('$k')) };
+
+const users = { '$k': {} };
+['status', 'bio', 'absence', 'accent', 'color', 'photo', 'quiz', 'mustChange'].forEach(c => { users.$k[c] = ownerOnly; });
+users.$k.licReq = { '$l': { '.write': and(AUTH, or([OWNER('$k'), INSTRUCTOR])) } };
+users.$k.licenses = { '$l': { '.write': and(AUTH, `$k !== ${ME}`, INSTRUCTOR) } };
+users.$k.points = { '.write': and(AUTH, `$k !== ${ME}`, POLICE), '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 12' };
+users.$k.prisonUntil = { '.write': and(AUTH, `$k !== ${ME}`, JUSTICE) };
+users.$k.roles = { '.write': and(AUTH, `$k !== ${ME}`, anyManager) };
+users.$k.grades = {};
+Object.keys(F).forEach(f => { users.$k.grades[f] = { '.write': and(AUTH, `$k !== ${ME}`, manager(f)) }; });
+
+const bal = "newData.val()", old = "data.val()";
+const balance = {
+  '.write': and(AUTH, or([
+    `(!data.exists() && ${bal} === 2500)`,
+    `(data.exists() && newData.exists() && ${bal} < ${old} && (${OWNER('$k')} || ${BANK_BOSS}))`,
+    `(data.exists() && ${bal} > ${old} && $k !== ${ME} && ${BANK_BOSS})`,
+    `(data.exists() && ${bal} > ${old} && $k !== ${ME} && newData.parent().parent().child(${ME}).child('balance').val() === root.child('bank/' + ${ME} + '/balance').val() - (${bal} - ${old}))`,
+  ])),
+  '.validate': 'newData.isNumber() && newData.val() >= 0',
+};
+
+const rules = {
+  '.read': `auth != null && ${MY('isAdmin')}.val() === true`,
+  '.write': `auth != null && ${MY('isAdmin')}.val() === true`,
+  accounts: { '.read': true },
+  logins: { '$uid': { '.read': 'auth != null && auth.uid === $uid' } },
+  users: Object.assign({ '.read': AUTH }, users),
+  presence: { '.read': AUTH, '$k': ownerOnly },
+  service: { '.read': AUTH, '$k': ownerOnly },
+  notifs: { '.read': AUTH, '$k': { '$id': { '.write': and(AUTH, or(['!data.exists()', OWNER('$k')])) } } },
+  pointsLog: { '.read': AUTH, '$k': { '$id': { '.write': and(AUTH, '!data.exists()') } } },
+  logs: { '.read': AUTH, '$id': { '.write': and(AUTH, '!data.exists()') } },
+  casier: { '.read': AUTH, '$k': { '$id': { '.write': and(AUTH, '!data.exists()', or([POLICE, JUSTICE])), paid: { '.write': and(AUTH, OWNER('$k')) } } } },
+  warns: { '.read': AUTH },
+  config: { '.read': AUTH },
+  bank: { '.read': AUTH, '$k': { balance } },
+  bankLog: { '.read': AUTH, '$k': { '$id': { '.write': and(AUTH, '!data.exists()', `newData.child('by').val() === ${ME}`) } } },
+  bankReq: { '.read': AUTH, '$id': { '.write': and(AUTH, or([and('!data.exists()', `newData.child('by').val() === ${ME}`, BANKER), and('data.exists()', BANK_DIR)])) } },
+  requests: { id: { '$code': {
+    '.read': true,
+    '.write': "!data.exists() && newData.child('status').val() === 'pending'",
+    tempPassword: { '.write': and(AUTH, '!newData.exists()', `${MY('requestCode')}.val() === $code`) },
+  } } },
+};
+['messages', 'convMeta', 'userConvs', 'reads', 'notes', 'promotions', 'events', 'ideas', 'applications', 'calls', 'wanted', 'reports', 'gallery', 'news', 'cases', 'radio', 'radioLive', 'properties'].forEach(n => { rules[n] = open; });
+
+fs.writeFileSync(path.join(root, 'database.rules.json'), JSON.stringify({ rules }, null, 2) + '\n');
+console.log('database.rules.json généré :', Object.keys(rules).length, 'entrées,', fs.statSync(path.join(root, 'database.rules.json')).size, 'octets');

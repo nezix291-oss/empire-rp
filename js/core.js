@@ -158,10 +158,34 @@ async function makeFirebaseDB(conf) {
   const V = '10.12.2';
   const appMod = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
   const d = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
-  const db = d.getDatabase(appMod.initializeApp(conf));
+  const A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const app = appMod.initializeApp(conf);
+  const db = d.getDatabase(app);
+  const auth = A.getAuth(app);
+  await A.setPersistence(auth, A.browserLocalPersistence);
+  /* Deuxième instance : sert à créer le compte d'un joueur sans déconnecter l'admin. */
+  let side = null;
+  const sideAuth = () => { side = side || A.getAuth(appMod.initializeApp(conf, 'creation')); return side; };
   const R = p => d.ref(db, p || '/');
+  const authReady = new Promise(res => { const off = A.onAuthStateChanged(auth, u => { off(); res(u); }); });
   return {
     mode: 'firebase',
+    authReady,
+    get uid() { return auth.currentUser ? auth.currentUser.uid : null; },
+    async signIn(email, pw) { return (await A.signInWithEmailAndPassword(auth, email, pw)).user.uid; },
+    signOut: () => A.signOut(auth),
+    async createLogin(email, pw) {
+      const sa = sideAuth();
+      const c = await A.createUserWithEmailAndPassword(sa, email, pw);
+      const uid = c.user.uid;
+      await A.signOut(sa);
+      return uid;
+    },
+    async reauth(pw) {
+      const u = auth.currentUser;
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pw));
+    },
+    async updatePassword(pw) { await A.updatePassword(auth.currentUser, pw); },
     async get(p) { return (await d.get(R(p))).val(); },
     set: (p, v) => d.set(R(p), cleanVal(v)),
     update: (p, o) => d.update(R(p), cleanVal(o)),
@@ -186,6 +210,7 @@ const DB = {
       catch (e) { console.error(e); this.impl = LocalDB; setTimeout(() => toast('Connexion à Firebase impossible — mode local activé.', 'error'), 500); }
     }
   },
+  get secure() { return this.impl.mode === 'firebase'; },
   get: p => DB.impl.get(p),
   set: (p, v) => DB.impl.set(p, v),
   update: (p, o) => DB.impl.update(p, o),
@@ -204,7 +229,8 @@ const App = {
 
 /* ---------- Rôles et permissions ---------- */
 const hasRole = (u, r) => !!u && Array.isArray(u.roles) && u.roles.includes(r);
-const isStaff = u => !!u && (!!u.isAdmin || STAFF_ROLES.some(r => hasRole(u, r)));
+/* Le statut admin vient uniquement de isAdmin (protégé par les règles de la base). */
+const isStaff = u => !!u && !!u.isAdmin;
 const isPolice = u => !!u && (hasRole(u, 'Policier') || hasRole(u, 'Chef métiers Policier') || !!(u.grades || {}).nypd);
 const isRich = u => hasRole(u, 'Millionnaire') || hasRole(u, 'Milliardaire');
 const seesSecrets = u => isStaff(u) || SECRET_ROLES.some(r => hasRole(u, r));
@@ -301,36 +327,74 @@ function baseProfile(pseudo, extra = {}) {
   }, extra);
 }
 
+/* Adresse technique du compte Firebase (jamais affichée, aucun mail n'est envoyé). */
+const loginEmail = (key, tag) => `${String(key).replace(/[^a-z0-9_-]/g, 'x')}${tag ? '.' + tag : ''}@empire-rp.local`;
+const PW_MIN = 6;
+
 async function createAccount(pseudo, profile, password) {
   pseudo = String(pseudo || '').trim();
   const key = keyOf(pseudo);
   if (!key || key.length < 3) throw new Error('Le pseudo doit contenir au moins 3 caractères.');
   if (await DB.get('users/' + key)) throw new Error('Ce pseudo est déjà utilisé.');
   const pw = password || genPassword();
-  const salt = genPassword(16);
-  await DB.update('', {
-    ['users/' + key]: baseProfile(pseudo, profile),
-    ['auth/' + key]: { salt, hash: hashPw(pw, salt), mustChange: !password },
-  });
+  const user = baseProfile(pseudo, Object.assign({ mustChange: !password }, profile));
+  if (DB.secure) {
+    const email = loginEmail(key, randomString(5, 'abcdefghijkmnpqrstuvwxyz23456789'));
+    const uid = await DB.impl.createLogin(email, pw);
+    await DB.update('', {
+      ['users/' + key]: user,
+      ['accounts/' + key]: { uid, email },
+      ['logins/' + uid]: key,
+      ['bank/' + key + '/balance']: START_BALANCE,
+    });
+  } else {
+    const salt = genPassword(16);
+    await DB.update('', {
+      ['users/' + key]: user,
+      ['auth/' + key]: { salt, hash: hashPw(pw, salt) },
+    });
+  }
   return { key, password: pw };
 }
 
+/* Vérifie le mot de passe du joueur connecté. */
 async function checkPassword(key, pw) {
+  if (DB.secure) { try { await DB.impl.reauth(pw); return true; } catch (e) { return false; } }
   const a = await DB.get('auth/' + key);
   return !!a && hashPw(pw, a.salt) === a.hash;
 }
 
+/* Change le mot de passe. Pour son propre compte : mise à jour directe.
+   Pour un autre joueur (admin) : un nouvel identifiant remplace l'ancien, qui ne marche plus. */
 async function setPassword(key, pw, mustChange) {
-  const salt = genPassword(16);
-  await DB.set('auth/' + key, { salt, hash: hashPw(pw, salt), mustChange: !!mustChange });
-  if (!mustChange) {
+  if (pw.length < PW_MIN) throw new Error(`${PW_MIN} caractères minimum.`);
+  if (DB.secure) {
+    if (key === App.key) {
+      try { await DB.impl.updatePassword(pw); }
+      catch (e) { if (String(e.code).includes('recent-login')) throw new Error('Pour des raisons de sécurité, déconnectez-vous puis reconnectez-vous avant de changer le mot de passe.'); throw e; }
+      await DB.set(`users/${key}/mustChange`, !!mustChange);
+    } else {
+      const old = await DB.get('accounts/' + key);
+      const email = loginEmail(key, randomString(5, 'abcdefghijkmnpqrstuvwxyz23456789'));
+      const uid = await DB.impl.createLogin(email, pw);
+      const upd = { ['accounts/' + key]: { uid, email }, ['logins/' + uid]: key, [`users/${key}/mustChange`]: !!mustChange };
+      if (old && old.uid) upd['logins/' + old.uid] = null;
+      await DB.update('', upd);
+    }
+  } else {
+    const salt = genPassword(16);
+    await DB.set('auth/' + key, { salt, hash: hashPw(pw, salt) });
+    await DB.set(`users/${key}/mustChange`, !!mustChange);
+  }
+  if (!mustChange && key === App.key) {
     const u = await DB.get('users/' + key);
     if (u && u.requestCode) await DB.remove(`requests/id/${u.requestCode}/tempPassword`);
   }
 }
 
+/* Mode local uniquement : compte admin par défaut pour tester. */
 async function ensureDefaultAdmin() {
-  if (await DB.get('auth/admin')) return;
+  if (DB.secure || await DB.get('auth/admin')) return;
   await createAccount('admin', { nom: 'Administrateur', roblox: '', roles: ['admin'], isAdmin: true }, '74321');
 }
 

@@ -80,12 +80,27 @@ function caseCard(c) {
 
 /* ---------- Banque ---------- */
 async function balanceOf(k) { const b = await DB.get(`bank/${k}/balance`); return b == null ? START_BALANCE : b; }
+/* Ouvre le compte (solde de départ) s'il n'existe pas encore dans la base. */
+async function ensureAccount(k) {
+  const b = await DB.get(`bank/${k}/balance`);
+  if (b == null) { await DB.set(`bank/${k}/balance`, START_BALANCE); return START_BALANCE; }
+  return b;
+}
 async function moveMoney(k, delta, label) {
-  const bal = await balanceOf(k);
+  const bal = await ensureAccount(k);
   if (bal + delta < 0) throw new Error(`Solde insuffisant (${money(bal)}).`);
   await DB.set(`bank/${k}/balance`, bal + delta);
   await DB.push('bankLog/' + k, { delta, label, by: App.key, ts: now() });
   return bal + delta;
+}
+/* Virement : débit et crédit en une seule écriture, vérifiée par la base. */
+async function transferMoney(to, amount, labelOut, labelIn) {
+  if (to === App.key) throw new Error("Impossible de vous virer de l'argent à vous-même.");
+  const mine = await ensureAccount(App.key), theirs = await ensureAccount(to);
+  if (mine - amount < 0) throw new Error(`Solde insuffisant (${money(mine)}).`);
+  await DB.update('', { [`bank/${App.key}/balance`]: mine - amount, [`bank/${to}/balance`]: theirs + amount });
+  await DB.push('bankLog/' + App.key, { delta: -amount, label: labelOut, by: App.key, ts: now() });
+  await DB.push('bankLog/' + to, { delta: amount, label: labelIn, by: App.key, ts: now() });
 }
 Pages.banque = {
   title: () => 'Banque',
@@ -232,8 +247,7 @@ Object.assign(Forms, {
   'bank-transfer': async f => {
     const to = f.to.value, amount = Math.floor(+f.amount.value), label = f.label.value.trim() || 'Virement';
     if (!to || amount <= 0) throw new Error('Destinataire et montant requis.');
-    await moveMoney(App.key, -amount, `Virement à ${displayName(userOf(to))} — ${label}`);
-    await moveMoney(to, amount, `Virement de ${displayName(App.me)} — ${label}`);
+    await transferMoney(to, amount, `Virement à ${displayName(userOf(to))} — ${label}`, `Virement de ${displayName(App.me)} — ${label}`);
     notify(to, 'Virement reçu', `${money(amount)} de ${displayName(App.me)} : ${label}.`, '#/banque');
     f.reset(); toast(`${money(amount)} envoyés.`, 'ok');
   },
@@ -335,8 +349,7 @@ Object.assign(Actions, {
     if (!p || p.status !== 'dispo') return toast('Ce bien n\'est plus disponible.');
     const verb = p.kind === 'location' ? 'Louer' : 'Acheter';
     if (!await confirmBox(`${verb} ce bien`, `${p.title} — ${money(p.price)}${p.kind === 'location' ? ' pour la première semaine' : ''}. La somme sera prélevée sur ton compte.`, verb)) return;
-    await moveMoney(App.key, -p.price, `${verb} : ${p.title}`);
-    await moveMoney(p.by, p.price, `${p.kind === 'location' ? 'Loyer' : 'Vente'} : ${p.title} (${displayName(App.me)})`);
+    await transferMoney(p.by, p.price, `${verb} : ${p.title}`, `${p.kind === 'location' ? 'Loyer' : 'Vente'} : ${p.title} (${displayName(App.me)})`);
     await DB.update('properties/' + id, { status: p.kind === 'location' ? 'loue' : 'vendu', buyer: App.key, soldTs: now() });
     notify(p.by, p.kind === 'location' ? 'Bien loué' : 'Bien vendu', `${displayName(App.me)} a ${p.kind === 'location' ? 'loué' : 'acheté'} « ${p.title} » (${money(p.price)}).`, '#/immobilier');
     logAction(`${displayName(App.me)} a ${p.kind === 'location' ? 'loué' : 'acheté'} « ${p.title} » pour ${money(p.price)}.`);

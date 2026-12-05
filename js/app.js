@@ -236,8 +236,7 @@ async function startSession(key) {
   if (!me || me.banned) { localStorage.removeItem(SESSION_KEY); return false; }
   App.key = key; App.me = me; App.bootTs = now();
   localStorage.setItem(SESSION_KEY, key);
-  const a = await DB.get('auth/' + key);
-  App.needsPwChange = !!(a && a.mustChange);
+  App.needsPwChange = !!me.mustChange;
 
   const on = (p, cb, o) => App.unsubs.push(DB.on(p, cb, o));
   on('users', v => {
@@ -272,7 +271,8 @@ async function startSession(key) {
 function heartbeat() { if (App.key) DB.set('presence/' + App.key, now()); }
 
 function logout() {
-  if (App.key) DB.set('presence/' + App.key, 0);
+  if (App.key) DB.set('presence/' + App.key, 0).catch(() => {});
+  if (DB.secure) DB.impl.signOut().catch(() => {});
   App.unsubs.forEach(u => { try { u(); } catch (e) { /* */ } });
   App.unsubs = [];
   clearInterval(App.hb); clearInterval(App.tick);
@@ -419,7 +419,13 @@ const Forms = Object.assign({
   'login': async f => {
     const pseudo = f.pseudo.value.trim(), pw = f.password.value;
     const key = keyOf(pseudo);
-    if (!await checkPassword(key, pw)) throw new Error('Pseudo ou mot de passe incorrect.');
+    if (DB.secure) {
+      const acc = await DB.get('accounts/' + key);
+      if (!acc || !acc.email) throw new Error('Pseudo ou mot de passe incorrect.');
+      try { await DB.impl.signIn(acc.email, pw); }
+      catch (e) { throw new Error(String(e.code).includes('too-many') ? "Trop d'essais : réessayez dans quelques minutes." : 'Pseudo ou mot de passe incorrect.'); }
+      if (await DB.get('logins/' + DB.impl.uid) !== key) { await DB.impl.signOut(); throw new Error("Ce mot de passe n'est plus valable."); }
+    } else if (!await checkPassword(key, pw)) throw new Error('Pseudo ou mot de passe incorrect.');
     const u = await DB.get('users/' + key);
     if (!u) throw new Error('Compte introuvable.');
     if (u.banned) throw new Error('Ce compte a été suspendu par le staff.');
@@ -429,7 +435,7 @@ const Forms = Object.assign({
   },
   'first-pw': async f => {
     const pw = f.pw.value, pw2 = f.pw2.value;
-    if (pw.length < 5) throw new Error('5 caractères minimum.');
+    if (pw.length < PW_MIN) throw new Error(`${PW_MIN} caractères minimum.`);
     if (pw !== pw2) throw new Error('Les mots de passe ne correspondent pas.');
     await setPassword(App.key, pw, false);
     App.needsPwChange = false;
@@ -438,7 +444,7 @@ const Forms = Object.assign({
   'change-pw': async f => {
     const { current, pw, pw2 } = Object.fromEntries(new FormData(f));
     if (!await checkPassword(App.key, current)) throw new Error('Mot de passe actuel incorrect.');
-    if (pw.length < 5) throw new Error('Le nouveau mot de passe doit faire au moins 5 caractères.');
+    if (pw.length < PW_MIN) throw new Error(`Le nouveau mot de passe doit faire au moins ${PW_MIN} caractères.`);
     if (pw !== pw2) throw new Error('Les deux mots de passe ne correspondent pas.');
     await setPassword(App.key, pw, false);
     App.needsPwChange = false;
@@ -449,9 +455,11 @@ const Forms = Object.assign({
     ['nom', 'prenom', 'roblox'].forEach(k => { d[k] = (d[k] || '').trim(); });
     if (!/^[A-Za-z0-9_]{3,20}$/.test(d.roblox)) throw new Error('Pseudo Roblox invalide (3 à 20 caractères : lettres, chiffres, _).');
     const key = keyOf(d.roblox);
-    if (await DB.get('users/' + key)) throw new Error('Un compte existe déjà avec ce pseudo Roblox.');
-    const reqs = await DB.get('requests/id') || {};
-    if (Object.values(reqs).some(r => r.status === 'pending' && keyOf(r.roblox) === key)) throw new Error('Une demande est déjà en cours pour ce pseudo Roblox.');
+    if (await DB.get(DB.secure ? 'accounts/' + key : 'users/' + key)) throw new Error('Un compte existe déjà avec ce pseudo Roblox.');
+    if (!DB.secure) {
+      const reqs = await DB.get('requests/id') || {};
+      if (Object.values(reqs).some(r => r.status === 'pending' && keyOf(r.roblox) === key)) throw new Error('Une demande est déjà en cours pour ce pseudo Roblox.');
+    }
     const code = genCode();
     await DB.set('requests/id/' + code, { nom: d.nom, prenom: d.prenom, birth: d.birth, roblox: d.roblox, metier: d.metier, micro: d.micro, ts: now(), status: 'pending' });
     App.ui.sentCode = code; App.ui.lastCode = code;
@@ -565,15 +573,22 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   try { App.ui.lastCode = localStorage.getItem('rpnet_lastcode') || ''; } catch (e) { /* */ }
   await DB.init();
   try { await ensureDefaultAdmin(); } catch (e) { console.error(e); }
-  const saved = localStorage.getItem(SESSION_KEY);
-  if (saved) await startSession(saved);
+  if (DB.secure) {
+    /* La session vient du compte Firebase connecté, pas d'un simple pseudo mémorisé. */
+    const fu = await DB.impl.authReady;
+    const key = fu ? await DB.get('logins/' + fu.uid).catch(() => null) : null;
+    if (key) await startSession(key); else { localStorage.removeItem(SESSION_KEY); if (fu) DB.impl.signOut(); }
+  } else {
+    const saved = localStorage.getItem(SESSION_KEY);
+    if (saved) await startSession(saved);
+  }
   render();
 })();
 
 /* ---------- Mise à jour automatique ----------
  * Les onglets restés ouverts sur une ancienne version se rechargent seuls
  * (quand personne n'est en train d'écrire), pour appliquer les nouvelles règles. */
-const APP_VERSION = '2026-12-05-b';
+const APP_VERSION = '2026-12-05-c';
 async function checkVersion() {
   try {
     const r = await fetch('version.json', { cache: 'no-store' });

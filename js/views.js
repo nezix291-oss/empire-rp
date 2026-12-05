@@ -562,8 +562,8 @@ Pages.settings = {
         <form data-form="change-pw" class="form-stack">
           <div class="field"><label for="s-cur">Mot de passe actuel</label><input id="s-cur" name="current" type="password" autocomplete="current-password" required></div>
           <div class="row-2">
-            <div class="field"><label for="s-new">Nouveau mot de passe</label><input id="s-new" name="pw" type="password" autocomplete="new-password" minlength="5" required></div>
-            <div class="field"><label for="s-new2">Confirmation</label><input id="s-new2" name="pw2" type="password" autocomplete="new-password" minlength="5" required></div>
+            <div class="field"><label for="s-new">Nouveau mot de passe</label><input id="s-new" name="pw" type="password" autocomplete="new-password" minlength="6" required></div>
+            <div class="field"><label for="s-new2">Confirmation</label><input id="s-new2" name="pw2" type="password" autocomplete="new-password" minlength="6" required></div>
           </div>
           <p class="form-error"></p>
           <div><button class="btn btn-primary">Mettre à jour</button></div>
