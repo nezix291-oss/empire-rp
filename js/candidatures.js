@@ -144,7 +144,9 @@ function reviewCard(a) {
   const u = userOf(a.user), F = FACTIONS[a.faction];
   const st = APPLY_STATUS[a.status] || APPLY_STATUS.pending;
   const ceiling = manageCeiling(App.me, a.faction);
-  const ranks = rankList(a.faction).filter(r => ceiling < 0 || r.i > ceiling);
+  /* Seuls les grades ouverts aux candidatures (et sous celui du recruteur) sont proposés. */
+  const allowed = applyRanks(a.faction);
+  const ranks = rankList(a.faction).filter(r => !r.alt && allowed.includes(r.n) && (ceiling < 0 || r.i > ceiling));
   const pct = Math.round((a.score / a.total) * 100);
   return `<article class="card review">
     <div class="between wrap"><div class="review-who">${avatar(u, 44, a.user)}<div><h3 class="link-name" data-action="profile" data-key="${esc(a.user)}">${esc(displayName(u))}</h3>
@@ -152,7 +154,7 @@ function reviewCard(a) {
       <div class="review-score ${pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low'}"><strong>${a.score}/${a.total}</strong><span>${pct} %</span></div></div>
     <dl class="kv">${APPLY_OPEN.map(([k, q]) => `<dt>${esc(q.replace(/ \(.*\)/, ''))}</dt><dd>${esc((a.open || {})[k] || '—')}</dd>`).join('')}</dl>
     ${a.status === 'pending' ? `<form data-form="apply-decide" data-id="${esc(a.id)}" class="row-form">
-        <select name="grade">${F.groups.map((g, gi) => { const o = ranks.filter(r => r.g === gi); return o.length ? `<optgroup label="${esc(g.name)}">${o.map(r => `<option ${r.n === a.suggested ? 'selected' : ''}>${esc(r.n)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
+        <select name="grade"><option value="" ${a.suggested ? '' : 'selected'}>Choisir un grade…</option>${F.groups.map((g, gi) => { const o = ranks.filter(r => r.g === gi); return o.length ? `<optgroup label="${esc(g.name)}">${o.map(r => `<option ${r.n === a.suggested ? 'selected' : ''}>${esc(r.n)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
         <input name="reason" maxlength="200" placeholder="Motif (obligatoire en cas de refus)">
         <button class="btn btn-danger-ghost" name="mode" value="refuse">Refuser</button>
         <button class="btn btn-primary" name="mode" value="accept">${icon('check', 15)} Accepter</button>
@@ -212,6 +214,8 @@ Object.assign(Forms, {
       return toast('Candidature refusée.');
     }
     const to = f.grade.value;
+    if (!to) throw new Error('Choisissez le grade à attribuer.');
+    if (!applyRanks(a.faction).includes(to)) throw new Error('Ce grade ne peut pas être obtenu par candidature.');
     const ceiling = manageCeiling(App.me, a.faction);
     if (ceiling >= 0 && rankIndex(a.faction, to) <= ceiling) throw new Error('Vous ne pouvez attribuer qu\'un grade inférieur au vôtre.');
     const from = (u.grades || {})[a.faction] || '';
