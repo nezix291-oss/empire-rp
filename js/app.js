@@ -163,6 +163,31 @@ function subTabs(r) {
   return `<nav class="subtabs" aria-label="${esc(g.label)}">${g.items.map(n => `<a href="#/${n.id}" class="subtab ${n.id === r.page ? 'active' : ''}">${icon(n.icon, 15)}<span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}</nav>`;
 }
 
+/* Petits widgets partagés : solde, permis, joueurs en ligne, prochain événement. */
+function quickInfo() {
+  const me = App.me, bank = sub('bank/' + App.key);
+  const bal = bank.loaded ? (bank.data && bank.data.balance != null ? bank.data.balance : START_BALANCE) : null;
+  const online = Object.keys(App.users || {}).filter(k => k !== App.key && isOnline(k));
+  const ev = Object.values(sub('events', { limit: 100 }).data || {}).filter(e => (e.faction === 'all' || canSeeBranch(me, e.faction)) && new Date(e.when).getTime() > now() - 3600000).sort((a, b) => a.when.localeCompare(b.when))[0];
+  return { bal, pts: me.points == null ? MAX_POINTS : me.points, online, ev, svc: myService() };
+}
+const evWhen = e => new Date(e.when).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function avatarStack(keys, n) {
+  return `<span class="av-stack">${keys.slice(0, n).map(k => avatar(App.users[k], 26, k)).join('')}${keys.length > n ? `<em>+${keys.length - n}</em>` : ''}</span>`;
+}
+function sideWidgets() {
+  const q = quickInfo();
+  return `<div class="side-widgets">
+    <div class="sw-row">
+      <a class="sw-card" href="#/banque"><span>${icon('bank', 13)} Solde</span><strong>${q.bal == null ? '…' : money(q.bal)}</strong></a>
+      <a class="sw-card" href="#/permis"><span>${icon('car', 13)} Permis</span><strong>${q.pts}<small>/${MAX_POINTS}</small></strong></a>
+    </div>
+    <a class="sw-card sw-wide" href="#/messages"><span><i class="presence on"></i> En ligne · ${q.online.length}</span>${q.online.length ? avatarStack(q.online, 6) : '<small>Personne pour le moment</small>'}</a>
+    ${q.ev ? `<a class="sw-card sw-wide" href="#/events"><span>${icon('calendar', 13)} Prochain événement</span><strong class="sw-ev">${esc(q.ev.title)}</strong><small>${esc(evWhen(q.ev))}${q.ev.place ? ' · ' + esc(q.ev.place) : ''}</small></a>` : ''}
+    ${q.svc && q.svc.on ? `<a class="sw-card sw-wide sw-svc" href="#/service"><span>${icon('shield', 13)} En service</span><small>Depuis ${fmtTime(q.svc.since || now())}</small></a>` : ''}
+  </div>`;
+}
+
 function shell(r) {
   if (isPhoneUI()) return phoneShell(r);
   const me = App.me;
@@ -175,7 +200,12 @@ function shell(r) {
   return `<div class="shell">
     <aside class="sidebar">
       <a class="side-brand" href="#/home">${logo(30)}<div><strong>${esc(CFG.serverName)}</strong><span>Portail citoyen</span></div></a>
-      <nav class="side-nav">${navGroups().map(g => `<a href="${g.href}" class="nav-item ${g.pages.includes(r.page) ? 'active' : ''}"><span class="app-ic" style="--c:${g.c}">${icon(g.icon, 16)}</span><span>${esc(g.label)}</span>${g.badge ? `<em class="badge">${g.badge}</em>` : ''}</a>`).join('')}</nav>
+      <nav class="side-nav">${navGroups().map(g => {
+        const open = g.pages.includes(r.page);
+        return `<a href="${g.href}" class="nav-item ${open ? 'active' : ''}"><span class="app-ic" style="--c:${g.c}">${icon(g.icon, 16)}</span><span>${esc(g.label)}</span>${g.badge ? `<em class="badge">${g.badge}</em>` : ''}</a>`
+          + (open && g.items.length > 1 ? `<div class="nav-sub">${g.items.map(n => `<a href="#/${n.id}" class="${n.id === r.page ? 'on' : ''}">${icon(n.icon, 14)}<span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}</div>` : '');
+      }).join('')}</nav>
+      ${sideWidgets()}
       <div class="side-me"><a class="side-me-link" href="#/profil/${esc(App.key)}" title="Mon profil">${avatar(me, 36, App.key)}<div class="side-me-txt"><strong>${esc(displayName(me))}</strong><span>${esc(titleOf(me, me) || '@' + me.pseudo)}</span></div></a>
         <button class="icon-btn" data-action="logout" title="Se déconnecter">${icon('logout', 18)}</button></div>
     </aside>

@@ -100,7 +100,7 @@ function springboard() {
     ${(() => { const L = sub('radioLive').data; return L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''; })()}
     ${!EMBED && !isStandalone() ? `<div class="pinstall">${icon('download', 16)}<span>Ajoute ${esc(CFG.serverName)} à ton écran d'accueil : menu du navigateur → « Ajouter à l'écran d'accueil ».</span></div>` : ''}
     ${phoneWidgets()}
-    <div class="pgrid">${phoneTiles(dockIds).join('')}</div>
+    <div class="pgrid">${phoneFavs(apps, dockIds).join('')}${phoneTiles(dockIds).join('')}</div>
     <div class="pdock">${dock.map(a => appIcon(a, true)).join('')}</div>
   </div>`;
 }
@@ -116,13 +116,18 @@ function phoneTiles(dockIds) {
       <span class="papp-lbl">${esc(g.label)}</span>${g.badge ? `<em class="badge">${g.badge > 99 ? '99+' : g.badge}</em>` : ''}</button>`;
   });
 }
+/* Applis favorites posées directement sur l'écran, en plus des dossiers. */
+const PHONE_FAVS = ['banque', 'urgences', 'events', 'hierarchy', 'radio', 'classement', 'news', 'rules'];
+function phoneFavs(apps, dockIds) {
+  return PHONE_FAVS.filter(id => !dockIds.includes(id)).map(id => apps.find(a => a.id === id)).filter(Boolean).slice(0, 4).map(a => appIcon(a));
+}
 function phoneWidgets() {
-  const bank = sub('bank/' + App.key), me = App.me;
-  const bal = bank.loaded ? (bank.data && bank.data.balance != null ? bank.data.balance : START_BALANCE) : null;
-  const pts = me.points == null ? MAX_POINTS : me.points;
+  const q = quickInfo();
   return `<div class="pwidgets">
-    <a class="pwidget" href="#/banque"><span>${icon('bank', 15)} Banque</span><strong>${bal == null ? '…' : money(bal)}</strong></a>
-    <a class="pwidget" href="#/permis"><span>${icon('car', 15)} Permis</span><strong>${pts}<small> / ${MAX_POINTS} pts</small></strong></a>
+    <a class="pwidget" href="#/banque"><span>${icon('bank', 15)} Banque</span><strong>${q.bal == null ? '…' : money(q.bal)}</strong></a>
+    <a class="pwidget" href="#/permis"><span>${icon('car', 15)} Permis</span><strong>${q.pts}<small> / ${MAX_POINTS} pts</small></strong></a>
+    <a class="pwidget pwide" href="#/messages"><span><i class="presence on"></i> En ligne · ${q.online.length}</span>${q.online.length ? avatarStack(q.online, 7) : '<small>Personne pour le moment</small>'}</a>
+    <a class="pwidget pwide" href="#/events"><span>${icon('calendar', 15)} Prochain événement</span>${q.ev ? `<strong class="pw-ev">${esc(q.ev.title)}</strong><small>${esc(evWhen(q.ev))}${q.ev.place ? ' · ' + esc(q.ev.place) : ''}</small>` : "<small>Rien de prévu pour l'instant</small>"}</a>
   </div>`;
 }
 Object.assign(Actions, {

@@ -1121,3 +1121,35 @@ html.embed .pshell > .subtabs { top: 82px; }
 .folder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; }
 .folder-grid .papp-lbl { color: #fff; }
 .hier-pick { max-width: 320px; margin-bottom: 18px; }
+
+/* ---------- Barre latérale enrichie ---------- */
+.side-nav { flex: 0 1 auto; }
+.nav-sub { display: grid; gap: 1px; margin: 2px 0 6px 22px; padding-left: 12px; border-left: 1px solid var(--line); }
+.nav-sub a { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; color: var(--text-2); text-decoration: none !important; }
+.nav-sub a:hover { background: var(--surface-2); color: var(--text); }
+.nav-sub a.on { color: var(--text); font-weight: 600; background: var(--surface-2); }
+.nav-sub .badge { margin-left: auto; }
+.side-widgets { display: grid; gap: 8px; margin: 16px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sw-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sw-card { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); color: var(--text); text-decoration: none !important; min-width: 0; transition: background .12s; }
+.sw-card:hover { background: var(--line); }
+.sw-card > span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.sw-card strong { font-size: 16px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-card strong small { font-size: 11px; font-weight: 500; color: var(--text-2); }
+.sw-card > small { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-card .sw-ev { font-size: 14px; }
+.sw-card .presence, .pwidget .presence { position: static; display: inline-block; width: 8px; height: 8px; min-width: 0; min-height: 0; border: 0; }
+.sw-svc { background: color-mix(in srgb, #30d158 16%, var(--surface-2)); }
+.av-stack { display: flex; align-items: center; padding-left: 6px; }
+.av-stack > * { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface-2); border-radius: 50%; }
+.av-stack .presence { display: none; }
+.av-stack em { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 4px; color: var(--text-2); box-shadow: none; }
+@media (max-height: 720px) { .side-widgets .sw-wide { display: none; } }
+@media (min-width: 1700px) { .main { max-width: 1320px; } }
+
+/* ---------- Écran d'accueil du téléphone plus rempli ---------- */
+.pwidget.pwide { grid-column: span 2; }
+.pwidget .pw-ev { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pwidget > small { font-size: 12.5px; opacity: .75; }
+.pwidget .av-stack > * { box-shadow: 0 0 0 2px rgba(40, 40, 46, .9); }
+.pwidget .av-stack em { color: rgba(255, 255, 255, .8); }
