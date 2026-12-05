@@ -67,7 +67,7 @@ function renderGame() {
 }
 
 /* ---------- Interface téléphone ---------- */
-const APP_LABELS = { id: 'Portefeuille', hierarchy: 'Hiérarchie', promotions: 'Carrière', candidatures: 'Postuler', classement: 'Classement', ideas: 'Idées', settings: 'Réglages', cercle: 'Le Cercle', admin: 'Admin', rules: 'Règlement', events: 'Agenda', urgences: 'Urgences', wanted: 'Recherchés', gallery: 'Galerie', news: 'Journal', service: 'Service', tribunal: 'Tribunal', banque: 'Banque', autoecole: 'Auto-école', radio: 'Radio', immobilier: 'Immobilier' };
+const APP_LABELS = { id: 'Portefeuille', hierarchy: 'Hiérarchie', promotions: 'Carrière', candidatures: 'Postuler', classement: 'Classement', ideas: 'Idées', settings: 'Réglages', cercle: 'Le Cercle', admin: 'Admin', rules: 'Règlement', events: 'Agenda', urgences: 'Urgences', wanted: 'Recherchés', gallery: 'Galerie', news: 'Journal', service: 'Service', tribunal: 'Tribunal', banque: 'Banque', autoecole: 'Auto-école', radio: 'Radio', immobilier: 'Immobilier', commandement: 'Commandement', liaison: 'Liaison' };
 function phoneApps() {
   return navItems().filter(n => n.id !== 'home').map(n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon }));
 }

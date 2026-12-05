@@ -3,8 +3,8 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = path.join(__dirname, '..');
 const ctx = {};
-vm.runInNewContext(fs.readFileSync(path.join(root, 'js/data.js'), 'utf8') + '\n;this.FACTIONS = FACTIONS;', ctx);
-const F = ctx.FACTIONS;
+vm.runInNewContext(fs.readFileSync(path.join(root, 'js/data.js'), 'utf8') + '\n;this.FACTIONS = FACTIONS; this.HC_DEPTH = HC_DEPTH;', ctx);
+const F = ctx.FACTIONS, HC_DEPTH = ctx.HC_DEPTH;
 
 const ME = "root.child('logins/' + auth.uid).val()";
 const MY = p => `root.child('users/' + ${ME} + '/${p}')`;
@@ -18,6 +18,13 @@ const ranksOf = (f, groups) => F[f].groups.filter((g, i) => groups.includes(i)).
 const inBranch = f => or([`${MY('grades/' + f)}.exists()`, ...(F[f].roles || []).map(hasRole), ...(F[f].chef ? [hasRole(F[f].chef)] : [])]);
 const manager = f => or([gradeIn(f, ranksOf(f, [0])), ...(F[f].chef ? [hasRole(F[f].chef)] : [])]);
 const anyManager = or(Object.keys(F).map(manager));
+/* Haut commandement : l'un des HC_DEPTH premiers grades de la branche (les grades « alt » comptent comme leur équivalent). */
+const hcRanks = f => { let i = 0; const out = []; F[f].groups.forEach(g => g.ranks.forEach(r => { if (i < HC_DEPTH) { out.push(r.n); if (r.alt) out.push(r.alt); } i++; })); return out; };
+const HC = f => gradeIn(f, hcRanks(f));
+const LIAISON = Object.keys(F).filter(f => !F[f].secret);
+const ANY_HC = or(LIAISON.map(HC));
+/* $v vaut le nom d'une branche : vrai si je suis du haut commandement de cette branche. */
+const HC_OF = v => or(LIAISON.map(f => `(${v} === ${q(f)} && ${HC(f)})`));
 const POLICE = or([hasRole('Policier'), hasRole('Chef métiers Policier'), `${MY('grades/nypd')}.exists()`]);
 const JUSTICE = inBranch('justice');
 const INSTRUCTOR = inBranch('autoecole');
@@ -74,6 +81,16 @@ const rules = {
   } } },
 };
 ['messages', 'convMeta', 'userConvs', 'reads', 'notes', 'promotions', 'events', 'ideas', 'applications', 'calls', 'wanted', 'reports', 'gallery', 'news', 'cases', 'radio', 'radioLive', 'properties'].forEach(n => { rules[n] = open; });
+
+/* Haut commandement : annonces de branche et liaison entre branches. */
+rules.command = {};
+Object.keys(F).forEach(f => { rules.command[f] = { '.read': and(AUTH, HC(f)), '$id': { '.write': and(AUTH, HC(f)) } }; });
+const msgRule = who => ({ '.read': and(AUTH, who), '$id': { '.write': and(AUTH, who, or(['!data.exists()', `data.child('from').val() === ${ME}`, `(newData.exists() && data.child('kind').val() === 'soutien')`])) } });
+rules.liaison = {
+  c: { conseil: msgRule(ANY_HC) },
+  i: Object.fromEntries(Object.keys(F).map(f => [f, msgRule(HC(f))])),
+  p: { '$a': { '$b': msgRule(and('$a < $b', or([HC_OF('$a'), HC_OF('$b')]))) } },
+};
 
 fs.writeFileSync(path.join(root, 'database.rules.json'), JSON.stringify({ rules }, null, 2) + '\n');
 console.log('database.rules.json généré :', Object.keys(rules).length, 'entrées,', fs.statSync(path.join(root, 'database.rules.json')).size, 'octets');

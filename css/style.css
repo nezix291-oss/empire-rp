@@ -1153,3 +1153,37 @@ html.embed .pshell > .subtabs { top: 82px; }
 .pwidget > small { font-size: 12.5px; opacity: .75; }
 .pwidget .av-stack > * { box-shadow: 0 0 0 2px rgba(40, 40, 46, .9); }
 .pwidget .av-stack em { color: rgba(255, 255, 255, .8); }
+
+/* ---------- Haut commandement (Commandement, Liaison) ---------- */
+.pill-hc { gap: 4px; background: rgba(201, 162, 39, .16); color: #8a6d1d; }
+:root[data-theme="dark"] .pill-hc, .dark-scope .pill-hc { color: #ffd60a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill-hc { color: #ffd60a; } }
+.page-head .lead .pill-hc { vertical-align: 1px; margin-left: 4px; }
+.cmd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.cmd-stats .card { margin: 0; padding: 16px 18px; color: var(--text); text-decoration: none; }
+.ok-txt { color: var(--ok); }
+.warn-txt { color: var(--mid); }
+.cmd-links { margin-top: 12px; }
+.cmd-todo { list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 6px; }
+.cmd-todo a { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text); text-decoration: none; font-size: 14px; min-height: 44px; box-sizing: border-box; }
+.cmd-todo a span { display: inline-flex; align-items: center; gap: 8px; }
+.cmd-todo a:hover { background: var(--surface-3); }
+.cmd-table-wrap, .card .table-wrap { overflow-x: auto; }
+.cmd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmd-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-2); padding: 0 10px 8px 0; white-space: nowrap; }
+.cmd-table td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); white-space: nowrap; }
+.cmd-who { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.cmd-ann-txt { white-space: pre-wrap; color: var(--text) !important; }
+.lia-lock { margin-left: auto; }
+.lia-req { flex: none; color: #b8912f; }
+.msg.msg-wide .msg-body { max-width: min(440px, 86%); }
+.soutien { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: rgba(201, 162, 39, .12); border: 1px solid rgba(201, 162, 39, .4); }
+.soutien strong { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.soutien p { margin: 0; font-size: 14px; }
+.soutien .btn-row { margin-top: 2px; }
+@media (max-width: 820px) {
+  .cmd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lia-lock { display: none; }
+}
+.soutien-where { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.soutien-where .ic { display: inline-block; }

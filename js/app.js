@@ -130,6 +130,10 @@ function navItems() {
     { id: 'ideas', label: 'Boîte à idées', icon: 'bulb', c: '#2e9d4f' },
     { id: 'rules', label: 'Règlement', icon: 'book', c: '#2bb5a0' },
   ];
+  if (typeof isAnyHC === 'function' && (isAnyHC(me) || isStaff(me))) {
+    items.push({ id: 'commandement', label: 'Commandement', icon: 'crown', c: '#b8912f' });
+    items.push({ id: 'liaison', label: 'Liaison', icon: 'antenna', c: '#8a6d1d' });
+  }
   if (isRich(me) || isStaff(me)) items.push({ id: 'cercle', label: 'Cercle privé', icon: 'diamond', c: '#1d1d1f' });
   if (isStaff(me)) items.push({ id: 'admin', label: 'Administration', icon: 'shield', c: '#3a3a3c', badge: p.id + p.permis });
   items.push({ id: 'settings', label: 'Réglages', icon: 'gear', c: '#8e8e93' });
@@ -144,6 +148,7 @@ const NAV_GROUPS = [
   { id: 'metier', label: 'Mon métier', icon: 'layers', c: '#1f4fff', pages: ['service', 'autoecole', 'hierarchy', 'promotions', 'candidatures'] },
   { id: 'ville', label: 'La ville', icon: 'calendar', c: '#0f766e', pages: ['events', 'urgences', 'wanted', 'tribunal', 'immobilier', 'radio', 'news'] },
   { id: 'communaute', label: 'Communauté', icon: 'users', c: '#b8912f', pages: ['gallery', 'classement', 'ideas', 'rules', 'cercle'] },
+  { id: 'commandement', label: 'État-major', icon: 'crown', c: '#b8912f', pages: ['commandement', 'liaison'] },
   { id: 'admin', label: 'Administration', icon: 'shield', c: '#3a3a3c', pages: ['admin'] },
   { id: 'settings', label: 'Réglages', icon: 'gear', c: '#8e8e93', pages: ['settings'] },
 ];
@@ -588,7 +593,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* ---------- Mise à jour automatique ----------
  * Les onglets restés ouverts sur une ancienne version se rechargent seuls
  * (quand personne n'est en train d'écrire), pour appliquer les nouvelles règles. */
-const APP_VERSION = '2026-12-05-f';
+const APP_VERSION = '2026-12-05-g';
 async function checkVersion() {
   try {
     const r = await fetch('version.json', { cache: 'no-store' });

@@ -204,6 +204,12 @@ const FACTIONS = {
   },
 };
 
+/* Haut commandement : le grade le plus haut de chaque branche et les grades juste en dessous
+   (un « Chef métiers » doit aussi avoir son grade pour y accéder). HC_DEPTH = nombre de grades comptés à partir du sommet
+   (4 = le chef + les 3 grades en dessous). Ils ont accès aux applis Commandement et Liaison.
+   Après un changement ici : node tools/build-rules.js puis firebase deploy --only database. */
+const HC_DEPTH = 4;
+
 /* Salons de discussion. Le staff voit tout. */
 const CHANNELS = [
   { id: 'ch_annonces', name: 'annonces', desc: 'Annonces officielles du serveur', all: true, write: 'staff' },
