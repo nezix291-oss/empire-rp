@@ -66,10 +66,12 @@ const APPLY_STATUS = { pending: ['En attente', 'pill-neutral'], accepted: ['Acce
 const applyBranches = () => Object.keys(APPLY_BRANCH).filter(f => FACTIONS[f]);
 /* Grades accessibles par candidature : du 2e groupe à l'avant-dernier (officiers → commandement), du plus bas au plus haut. */
 const APPLY_FROM = { nypd: 'Sergent', hl: 'Aspirant' };  // premier grade d'officier quand il n'est pas au début d'un groupe
+const APPLY_TO = { fear: 'Lieutenant-Colonel' };  // plus haut grade possible par candidature (sinon : sous le premier groupe)
 function applyRanks(f) {
   const n = FACTIONS[f].groups.length;
   const low = APPLY_FROM[f] ? rankIndex(f, APPLY_FROM[f]) : null;
-  return rankList(f).filter(r => !r.alt && r.g >= 1 && (low != null ? r.i <= low : r.g <= n - 2))
+  const top = APPLY_TO[f] ? rankIndex(f, APPLY_TO[f]) : null;
+  return rankList(f).filter(r => !r.alt && (top != null ? r.i >= top : r.g >= 1) && (low != null ? r.i <= low : r.g <= n - 2))
     .sort((a, b) => b.i - a.i).map(r => r.n);
 }
 function suggestGrade(f, pct) {
