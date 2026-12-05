@@ -8,7 +8,7 @@ permis à points, hiérarchies, cercle privé et panneau d'administration.
 
 | Pseudo  | Mot de passe |
 |---------|--------------|
-| `admin` | `74321`      |
+| `admin` | mot de passe défini par le propriétaire du serveur |
 
 Changez-le dès la première connexion (Réglages → Mot de passe).
 
@@ -63,7 +63,7 @@ de chaque personne, donc les joueurs ne se voient pas entre eux. Pour un vrai si
 4. **Paramètres du projet → Vos applications → Web (`</>`)** : enregistrez une application et
    copiez l'objet `firebaseConfig`.
 5. Collez-le dans `js/config.js` à la place de `firebase: null` (vérifiez que `databaseURL` est présent).
-6. Envoyez la modification sur GitHub. Au premier chargement, le compte `admin` / `74321` est créé.
+6. Envoyez la modification sur GitHub. Au premier chargement, le compte `admin` est créé avec le mot de passe par défaut prévu dans le code : changez-le immédiatement.
 
 Astuce : si vous avez déjà des données en mode local, exportez-les (Administration → Données)
 puis importez-les une fois Firebase configuré.

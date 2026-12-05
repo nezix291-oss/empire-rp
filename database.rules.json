@@ -147,6 +147,44 @@
         ".write": true,
         ".validate": "newData.hasChildren(['user', 'faction', 'status', 'ts'])"
       }
+    },
+    "service": {
+      ".read": true,
+      "$user": {
+        ".write": true
+      }
+    },
+    "calls": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['from', 'type', 'ts'])"
+      }
+    },
+    "wanted": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
+    "reports": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
+    "gallery": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['by', 'ts'])"
+      }
+    },
+    "news": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
     }
   }
 }

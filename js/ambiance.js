@@ -37,7 +37,7 @@ function applySeason() {
 const ambianceButtons = () => {
   const noel = Season.get() === 'noel';
   return `<button class="icon-btn amb-btn amb-season ${noel ? 'on' : ''}" data-action="toggle-season" title="${noel ? 'Passer en mode normal' : 'Passer en mode Noël'}" aria-label="Mode Noël">${icon('snow', 18)}</button>
-  <button class="icon-btn amb-btn amb-music ${Music.on ? 'on' : ''}" data-action="toggle-music" title="${Music.on ? 'Couper la musique' : 'Lancer la musique'}" aria-label="Musique">${icon(Music.on ? 'music' : 'mute', 18)}</button>`;
+  ${typeof EMBED !== 'undefined' && EMBED ? '' : `<button class="icon-btn amb-btn amb-music ${Music.on ? 'on' : ''}" data-action="toggle-music" title="${Music.on ? 'Couper la musique' : 'Lancer la musique'}" aria-label="Musique">${icon(Music.on ? 'music' : 'mute', 18)}</button>`}`;
 };
 
 /* ---------- Musique ----------

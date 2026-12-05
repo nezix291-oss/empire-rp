@@ -15,6 +15,7 @@ function publicLayout(inner) {
     <header class="public-top">
       <a href="#/login" class="brand">${logo(28)}<span>${esc(CFG.serverName)}</span></a>
       <nav class="public-nav">
+        ${gameButton()}
         ${ambianceButtons()}
         ${themeToggle()}
         <a href="#/rules">Règlement</a>
@@ -515,7 +516,8 @@ Pages.id = {
             </dl></section>
           <section class="card"><h3 class="section-label">Rôles</h3><div class="chips">${roles.length ? roles.map(roleChip).join('') : '<span class="muted">Aucun rôle</span>'}</div></section>
         </div>
-      </div>`;
+      </div>
+      ${finesSection()}`;
   },
 };
 
@@ -572,6 +574,11 @@ Pages.settings = {
         <h3 class="section-label">Notifications</h3>
         <div class="between"><p class="muted">Recevoir une notification du navigateur pour les nouveaux messages et les retraits de points, même quand l'onglet est en arrière-plan.</p>
         ${notifState === 'granted' ? '<span class="pill pill-ok">Activées</span>' : notifState === 'denied' ? '<span class="pill pill-danger">Bloquées</span>' : notifState === 'unsupported' ? '<span class="pill">Indisponible</span>' : '<button class="btn" data-action="enable-notifs">Activer</button>'}</div>
+      </section>
+      <section class="card">
+        <h3 class="section-label">Sons</h3>
+        <div class="between"><p class="muted">Petits sons quand on clique sur les boutons et à l'arrivée d'une notification.</p>
+        <button class="btn" data-action="sfx-toggle">${Sfx.on() ? 'Couper les sons' : 'Activer les sons'}</button></div>
       </section>
       <section class="card"><button class="btn btn-danger-ghost" data-action="logout">${icon('logout', 16)} Se déconnecter</button></section>
     </div>`;

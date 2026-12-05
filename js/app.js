@@ -71,6 +71,7 @@ function render() {
     if (!PUBLIC_PAGES.includes(r.page)) { location.replace('#/login'); return; }
   } else if (!r.page || ['login', 'demande', 'suivi'].includes(r.page) || !Pages[r.page]) { location.replace('#/home'); return; }
 
+  if (isGameView()) { renderGame(); document.title = `Mode jeu · ${CFG.serverName}`; return; }
   const sig = location.hash;
   const same = sig === lastSig;
   lastSig = sig;
@@ -112,9 +113,14 @@ function navItems() {
     { id: 'hierarchy', label: 'Hiérarchie', icon: 'layers', c: '#0a6fb5' },
     { id: 'promotions', label: 'Promotions', icon: 'trend', c: '#30b0c7' },
     { id: 'candidatures', label: 'Candidatures', icon: 'file', c: '#5b6b7f', badge: pendingAppsForMe().length },
-    { id: 'events', label: 'Événements', icon: 'calendar', c: '#d63a3a' },
+    { id: 'events', label: 'Événements', icon: 'calendar', c: '#0f766e' },
+    ...(isServiceMember(me) || isStaff(me) ? [{ id: 'service', label: 'Service', icon: 'shield', c: '#1f4fff', badge: Object.values(App.callsOpen || {}).length }] : []),
+    { id: 'urgences', label: 'Urgences', icon: 'siren', c: '#d63a3a' },
+    { id: 'wanted', label: 'Recherchés', icon: 'target', c: '#8b1e1e' },
     { id: 'permis', label: 'Permis', icon: 'car', c: '#ff453a' },
     { id: 'id', label: 'Carte d\'identité', icon: 'id', c: '#636366' },
+    { id: 'gallery', label: 'Galerie', icon: 'image', c: '#5b6b7f' },
+    { id: 'news', label: 'Journal', icon: 'news', c: '#3a3a3c' },
     { id: 'classement', label: 'Classement', icon: 'trophy', c: '#b8912f' },
     { id: 'ideas', label: 'Boîte à idées', icon: 'bulb', c: '#2e9d4f' },
     { id: 'rules', label: 'Règlement', icon: 'book', c: '#2bb5a0' },
@@ -126,6 +132,7 @@ function navItems() {
 }
 
 function shell(r) {
+  if (isPhoneUI()) return phoneShell(r);
   const me = App.me;
   const page = Pages[r.page];
   const body = page.render(r);
@@ -146,6 +153,7 @@ function shell(r) {
         <div class="topbar-actions">
           ${DB.mode === 'local' ? '<span class="mode-pill" title="Les données restent dans ce navigateur">Mode local</span>' : ''}
           <button class="search-btn" data-action="open-search" title="Rechercher (Ctrl + K)">${icon('search', 15)}<span>Rechercher</span><kbd>Ctrl K</kbd></button>
+          ${gameButton()}
           ${ambianceButtons()}
           ${themeToggle()}
           <button class="icon-btn bell" data-action="open-notifs" title="Notifications">${icon('bell')}${unreadN ? `<em class="dot-badge">${unreadN > 9 ? '9+' : unreadN}</em>` : ''}</button>
@@ -180,6 +188,12 @@ async function startSession(key) {
   });
   on('config', v => { App.config = v || {}; scheduleRender(); });
   on('applications', v => { App.applications = v || {}; scheduleRender(); }, { limit: 300 });
+  on('service', v => { App.service = v || {}; scheduleRender(); });
+  on('calls', v => {
+    const open = {};
+    Object.entries(v || {}).forEach(([id, c]) => { if (c.status === 'open' && Object.entries(CALL_TYPES).some(([t, d]) => t === c.type && (isStaff(App.me) || d.branches.some(f => inBranch(App.me, f))))) open[id] = c; });
+    App.callsOpen = open; scheduleRender();
+  }, { limit: 60 });
   on('presence', v => { App.presence = v || {}; scheduleRender(); });
   on('convMeta', v => { handleNewMessages(v || {}); App.convMeta = v || {}; scheduleRender(); });
   on('userConvs/' + key, v => { App.myConvs = v || {}; scheduleRender(); });
@@ -204,7 +218,7 @@ function logout() {
   localStorage.removeItem(SESSION_KEY);
   Object.assign(App, { key: null, me: null, users: {}, presence: {}, convMeta: {}, myConvs: {}, reads: {}, notifs: {}, idRequests: {}, needsPwChange: false });
   App.seenNotifs = new Set();
-  App.config = {};
+  App.config = {}; App.service = {}; App.callsOpen = {};
   applyAccent();
   closeModal();
   lastSig = null;
@@ -229,7 +243,9 @@ function handleNewMessages(meta) {
     if (viewing) continue;
     const who = displayName(userOf(m.lastFrom));
     const title = info.type === 'dm' ? who : `${who} dans ${info.name}`;
+    if (isGameView()) continue;
     toast(m.lastText, 'msg', { title, onClick: () => go('#/messages/' + id) });
+    buzz(); Sfx.play('notif');
     browserNotify(title, m.lastText, '#/messages/' + id);
   }
 }
@@ -238,7 +254,9 @@ function handleNewNotifs(list) {
     if (App.seenNotifs.has(id)) continue;
     App.seenNotifs.add(id);
     if (n.read || n.ts <= App.bootTs) continue;
+    if (isGameView()) continue;
     toast(n.text, 'info', { title: n.title, onClick: () => n.link && go(n.link) });
+    buzz(); Sfx.play('notif');
     browserNotify(n.title, n.text, n.link);
   }
 }

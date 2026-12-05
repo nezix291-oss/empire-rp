@@ -18,7 +18,7 @@ const ROLE_GROUPS = [
   { name: 'Statut', roles: [['Citoyen', '#1abc9c'], ['Millionnaire', '#9b7bd0'], ['Milliardaire', '#6f4a9a']] },
   { name: 'Entreprises', roles: [
     ['PDG concessionnaire', '#1a237e'], ['PDG Immobilier', '#ff1493'],
-    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71']] },
+    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71'], ['Journaliste', '#5b6b7f']] },
 ];
 const ROLE_COLORS = {};
 ROLE_GROUPS.forEach(g => g.roles.forEach(([n, c]) => { ROLE_COLORS[n] = c; }));
