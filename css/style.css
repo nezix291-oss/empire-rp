@@ -1095,3 +1095,29 @@ html.embed .public-nav { gap: 6px; }
 .prop-body { padding: 14px 16px 16px; display: grid; gap: 4px; }
 .prop-body p { margin: 0; }
 .prop-price { font-size: 20px; letter-spacing: -.02em; margin-top: 4px; }
+
+/* ---------- Menu en rubriques, onglets, dossiers du téléphone ---------- */
+.subtabs { display: flex; gap: 6px; margin: -6px 0 22px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtab { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 980px; background: var(--surface-2); color: var(--text-2); font-size: 13.5px; font-weight: 500; white-space: nowrap; text-decoration: none !important; flex: none; }
+.subtab:hover { color: var(--text); }
+.subtab.active { background: var(--text); color: var(--surface); }
+.subtab .badge { margin: 0; min-width: 17px; height: 17px; font-size: 10.5px; }
+.pshell > .subtabs { margin: 0; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line); position: sticky; top: 52px; z-index: 19; }
+html.embed .pshell > .subtabs { top: 82px; }
+.pfolder-btn { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.pfolder { width: 58px; height: 58px; border-radius: 16px; padding: 7px; box-sizing: border-box; background: rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-content: start; box-shadow: 0 6px 16px rgba(0, 0, 0, .25); transition: transform .15s; }
+.pfolder-btn:active .pfolder { transform: scale(.9); }
+.pfolder i { aspect-ratio: 1; border-radius: 3px; background: var(--c); }
+.pwidgets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.pwidget { display: grid; gap: 4px; padding: 12px 14px; border-radius: 20px; background: rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: #fff; text-decoration: none !important; }
+.pwidget span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .8); }
+.pwidget strong { font-size: 22px; letter-spacing: -.02em; }
+.pwidget small { font-size: 12px; font-weight: 500; opacity: .7; }
+.folder-modal .modal { background: rgba(30, 30, 34, .9); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); color: #fff; max-width: 340px; border-radius: 30px; }
+.folder-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.folder-head h3 { margin: 0; }
+.folder-modal .icon-btn { color: rgba(255, 255, 255, .7); }
+.folder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; }
+.folder-grid .papp-lbl { color: #fff; }
+.hier-pick { max-width: 320px; margin-bottom: 18px; }

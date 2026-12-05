@@ -136,6 +136,33 @@ function navItems() {
   return items;
 }
 
+/* Rubriques du menu : les pages d'une même rubrique s'affichent en onglets. */
+const NAV_GROUPS = [
+  { id: 'home', label: 'Accueil', icon: 'home', c: '#0a84ff', pages: ['home'] },
+  { id: 'messages', label: 'Messages', icon: 'msg', c: '#30d158', pages: ['messages'] },
+  { id: 'perso', label: 'Mon perso', icon: 'wallet', c: '#636366', pages: ['id', 'permis', 'banque'] },
+  { id: 'metier', label: 'Mon métier', icon: 'layers', c: '#1f4fff', pages: ['service', 'autoecole', 'hierarchy', 'promotions', 'candidatures'] },
+  { id: 'ville', label: 'La ville', icon: 'calendar', c: '#0f766e', pages: ['events', 'urgences', 'wanted', 'tribunal', 'immobilier', 'radio', 'news'] },
+  { id: 'communaute', label: 'Communauté', icon: 'users', c: '#b8912f', pages: ['gallery', 'classement', 'ideas', 'rules', 'cercle'] },
+  { id: 'admin', label: 'Administration', icon: 'shield', c: '#3a3a3c', pages: ['admin'] },
+  { id: 'settings', label: 'Réglages', icon: 'gear', c: '#8e8e93', pages: ['settings'] },
+];
+function navGroups() {
+  const items = navItems(), byId = {};
+  items.forEach(n => { byId[n.id] = n; });
+  return NAV_GROUPS.map(g => {
+    const list = g.pages.map(p => byId[p]).filter(Boolean);
+    if (!list.length) return null;
+    return Object.assign({}, g, { items: list, href: '#/' + list[0].id, badge: list.reduce((s, n) => s + (n.badge || 0), 0) });
+  }).filter(Boolean);
+}
+const groupOf = page => navGroups().find(g => g.pages.includes(page));
+function subTabs(r) {
+  const g = groupOf(r.page);
+  if (!g || g.items.length < 2) return '';
+  return `<nav class="subtabs" aria-label="${esc(g.label)}">${g.items.map(n => `<a href="#/${n.id}" class="subtab ${n.id === r.page ? 'active' : ''}">${icon(n.icon, 15)}<span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}</nav>`;
+}
+
 function shell(r) {
   if (isPhoneUI()) return phoneShell(r);
   const me = App.me;
@@ -148,7 +175,7 @@ function shell(r) {
   return `<div class="shell">
     <aside class="sidebar">
       <a class="side-brand" href="#/home">${logo(30)}<div><strong>${esc(CFG.serverName)}</strong><span>Portail citoyen</span></div></a>
-      <nav class="side-nav">${nav.map(n => `<a href="#/${n.id}" class="nav-item ${r.page === n.id ? 'active' : ''}"><span class="app-ic" style="--c:${n.c}">${icon(n.icon, 16)}</span><span>${esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}</nav>
+      <nav class="side-nav">${navGroups().map(g => `<a href="${g.href}" class="nav-item ${g.pages.includes(r.page) ? 'active' : ''}"><span class="app-ic" style="--c:${g.c}">${icon(g.icon, 16)}</span><span>${esc(g.label)}</span>${g.badge ? `<em class="badge">${g.badge}</em>` : ''}</a>`).join('')}</nav>
       <div class="side-me"><a class="side-me-link" href="#/profil/${esc(App.key)}" title="Mon profil">${avatar(me, 36, App.key)}<div class="side-me-txt"><strong>${esc(displayName(me))}</strong><span>${esc(titleOf(me, me) || '@' + me.pseudo)}</span></div></a>
         <button class="icon-btn" data-action="logout" title="Se déconnecter">${icon('logout', 18)}</button></div>
     </aside>
@@ -164,7 +191,7 @@ function shell(r) {
           <button class="icon-btn bell" data-action="open-notifs" title="Notifications">${icon('bell')}${unreadN ? `<em class="dot-badge">${unreadN > 9 ? '9+' : unreadN}</em>` : ''}</button>
         </div>
       </header>
-      <main class="main ${page.full ? 'main-full' : ''}">${body}</main>
+      <main class="main ${page.full ? 'main-full' : ''}">${page.full ? '' : subTabs(r)}${body}</main>
     </div>
     <nav class="tabbar">
       ${nav.filter(n => tabIds.includes(n.id)).map(n => `<a href="#/${n.id}" class="${r.page === n.id ? 'active' : ''}">${icon(n.icon, 22)}<span>${n.id === 'id' ? 'Identité' : esc(n.label)}</span>${n.badge ? `<em class="badge">${n.badge}</em>` : ''}</a>`).join('')}
@@ -350,6 +377,7 @@ const Actions = Object.assign({
 
 /* ---------- Saisie en direct ---------- */
 const Inputs = {
+  'hier-select': el => { App.ui.hierTab = el.value; scheduleRender(); },
   'msg-search': el => { App.ui.msgSearch = el.value; scheduleRender(); },
   'adm-search': el => { App.ui.admSearch = el.value; scheduleRender(); },
   'ctrl-search': el => { App.ui.ctrlSearch = el.value; scheduleRender(); },

@@ -382,7 +382,10 @@ Pages.hierarchy = {
           }).join('')}</section>`).join('')}
         ${f.altLabel ? `<p class="muted small">Colonne de droite : grades équivalents de l'${esc(f.altLabel.toLowerCase())}.</p>` : ''}`;
     }
-    return `<div class="tabs tabs-wrap">${tabs.map(([id, l]) => `<button class="tab ${tab === id ? 'active' : ''}" data-action="hier-tab" data-tab="${id}">${l}</button>`).join('')}</div>${body}
+    const picker = tabs.length > 7
+      ? `<div class="field hier-pick"><label for="hier-select">Branche</label><select id="hier-select" data-input="hier-select">${tabs.map(([id, l]) => `<option value="${id}" ${tab === id ? 'selected' : ''}>${l.replace(/<[^>]+>/g, '').trim()}</option>`).join('')}</select></div>`
+      : `<div class="tabs tabs-wrap">${tabs.map(([id, l]) => `<button class="tab ${tab === id ? 'active' : ''}" data-action="hier-tab" data-tab="${id}">${l}</button>`).join('')}</div>`;
+    return `${picker}${body}
       <p class="muted small">Les grades sont attribués par l'administration.</p>`;
   },
 };

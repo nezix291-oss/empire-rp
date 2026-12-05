@@ -85,7 +85,7 @@ function springboard() {
   const apps = phoneApps();
   const dockIds = ['messages', isServiceMember(App.me) ? 'service' : 'urgences', 'id', 'settings'];
   const dock = dockIds.map(id => apps.find(a => a.id === id)).filter(Boolean);
-  const grid = apps.filter(a => !dockIds.includes(a.id));
+
   const d = new Date();
   const notif = Object.values(App.notifs || {}).filter(n => !n.read).sort((a, b) => b.ts - a.ts)[0];
   const svc = myService();
@@ -99,10 +99,41 @@ function springboard() {
     </div>
     ${(() => { const L = sub('radioLive').data; return L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''; })()}
     ${!EMBED && !isStandalone() ? `<div class="pinstall">${icon('download', 16)}<span>Ajoute ${esc(CFG.serverName)} à ton écran d'accueil : menu du navigateur → « Ajouter à l'écran d'accueil ».</span></div>` : ''}
-    <div class="pgrid">${grid.map(a => appIcon(a)).join('')}</div>
+    ${phoneWidgets()}
+    <div class="pgrid">${phoneTiles(dockIds).join('')}</div>
     <div class="pdock">${dock.map(a => appIcon(a, true)).join('')}</div>
   </div>`;
 }
+/* Écran d'accueil : une rubrique à plusieurs applis devient un dossier. */
+function phoneTiles(dockIds) {
+  return navGroups().filter(g => !['home', 'settings'].includes(g.id)).map(g => {
+    const items = g.items.map(n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon }));
+    const rest = items.filter(n => !dockIds.includes(n.id));
+    if (!rest.length) return '';
+    if (rest.length === 1) return appIcon(rest[0]);
+    return `<button class="papp-ic pfolder-btn" data-action="open-folder" data-g="${g.id}" aria-label="Dossier ${esc(g.label)}">
+      <span class="pfolder">${rest.slice(0, 9).map(n => `<i style="--c:${n.c}"></i>`).join('')}</span>
+      <span class="papp-lbl">${esc(g.label)}</span>${g.badge ? `<em class="badge">${g.badge > 99 ? '99+' : g.badge}</em>` : ''}</button>`;
+  });
+}
+function phoneWidgets() {
+  const bank = sub('bank/' + App.key), me = App.me;
+  const bal = bank.loaded ? (bank.data && bank.data.balance != null ? bank.data.balance : START_BALANCE) : null;
+  const pts = me.points == null ? MAX_POINTS : me.points;
+  return `<div class="pwidgets">
+    <a class="pwidget" href="#/banque"><span>${icon('bank', 15)} Banque</span><strong>${bal == null ? '…' : money(bal)}</strong></a>
+    <a class="pwidget" href="#/permis"><span>${icon('car', 15)} Permis</span><strong>${pts}<small> / ${MAX_POINTS} pts</small></strong></a>
+  </div>`;
+}
+Object.assign(Actions, {
+  'open-folder': el => {
+    const g = navGroups().find(x => x.id === el.dataset.g); if (!g) return;
+    const items = g.items.map(n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon }));
+    const m = openModal(`<div class="folder-head"><h3>${esc(g.label)}</h3><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('x')}</button></div>
+      <div class="folder-grid">${items.map(a => appIcon(a)).join('')}</div>`);
+    m.classList.add('folder-modal');
+  },
+});
 function phoneShell(r) {
   if (r.page === 'home') return springboard();
   const page = Pages[r.page];
@@ -112,9 +143,10 @@ function phoneShell(r) {
   return `<div class="pshell ${page.full ? 'pfull' : ''}">
     <header class="papp-head">
       <a class="papp-back" href="${back}" aria-label="Retour">${icon('back', 20)}<span>${back === '#/home' ? 'Accueil' : 'Messages'}</span></a>
-      <strong>${esc(APP_LABELS[r.page] || page.title(r))}</strong>
+      <strong>${esc((groupOf(r.page) && groupOf(r.page).items.length > 1 ? groupOf(r.page).label : '') || APP_LABELS[r.page] || page.title(r))}</strong>
       <button class="icon-btn bell" data-action="open-notifs" title="Notifications">${icon('bell', 19)}${unreadN ? `<em class="dot-badge">${unreadN > 9 ? '9+' : unreadN}</em>` : ''}</button>
     </header>
+    ${page.full ? '' : subTabs(r)}
     <main class="main papp ${page.full ? 'main-full' : ''}">${body}</main>
     <a class="phome-bar" href="#/home" aria-label="Écran d'accueil"><i></i></a>
   </div>`;
