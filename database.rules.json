@@ -201,6 +201,12 @@
         }
       }
     },
+    "bankReq": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
     "bankLog": {
       "$user": {
         ".read": true,

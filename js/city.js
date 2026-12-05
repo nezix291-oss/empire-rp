@@ -15,6 +15,16 @@ const isJustice = u => isStaff(u) || inBranch(u, 'justice');
 const isJudge = u => isStaff(u) || hasRole(u, 'Juge') || ['Président du tribunal', 'Juge'].includes((u.grades || {}).justice);
 const isProsecutor = u => isStaff(u) || hasRole(u, 'Procureur') || /Procureur/.test((u.grades || {}).justice || '');
 const isBanker = u => isStaff(u) || inBranch(u, 'banque');
+/* Groupe de grade à la banque : 0 = Direction, 1 = Cadres, 2 = Personnel. */
+function bankGroup(u) {
+  const g = (u && u.grades || {}).banque, r = g && rankList('banque').find(x => x.n === g);
+  return r ? r.g : 2;
+}
+/* Direction et cadres : peuvent créditer et prélever directement. */
+const isBankBoss = u => isStaff(u) || (inBranch(u, 'banque') && bankGroup(u) <= 1);
+/* Direction : valide les demandes de paiement du personnel. */
+const isBankDirection = u => isStaff(u) || (inBranch(u, 'banque') && bankGroup(u) === 0);
+const bankDirectors = () => Object.keys(App.users).filter(k => { const u = App.users[k]; return inBranch(u, 'banque') && bankGroup(u) === 0; });
 const isInstructor = u => isStaff(u) || inBranch(u, 'autoecole');
 const isHost = u => isStaff(u) || hasRole(u, 'Animateur radio') || hasRole(u, 'Journaliste');
 const money = n => `${Number(n || 0).toLocaleString('fr-FR')} $`;
@@ -97,16 +107,52 @@ Pages.banque = {
         <section class="card"><div class="card-head"><h3>${icon('list', 18)} Dernières opérations</h3></div>
           ${!log.loaded ? '<div class="spinner"></div>' : ops.length ? `<ul class="history">${ops.map(o => `<li><span class="delta ${o.delta < 0 ? 'neg' : 'pos'}">${o.delta > 0 ? '+' : '−'}</span><div><strong>${money(Math.abs(o.delta))}</strong><p>${esc(o.label)}</p><span>${fmtDate(o.ts)} à ${fmtTime(o.ts)}</span></div></li>`).join('')}</ul>` : '<p class="empty">Aucune opération.</p>'}</section>
       </div>
-      ${isBanker(me) ? `<section class="card"><div class="card-head"><h3>${icon('bank', 18)} Guichet (banquiers)</h3></div>
-        <div class="field"><label for="bk-client">Client</label><select id="bk-client" data-input="bank-client"><option value="">Choisir un client…</option>${userOptions(client)}</select></div>
-        ${client ? `<p>Solde de ${esc(displayName(App.users[client]))} : <strong>${cAcc && cAcc.loaded ? money(cAcc.data && cAcc.data.balance != null ? cAcc.data.balance : START_BALANCE) : '…'}</strong></p>
-        <form data-form="bank-teller" data-key="${esc(client)}" class="row-form">
-          <input name="amount" type="number" min="1" required placeholder="Montant $">
-          <input name="label" maxlength="80" required placeholder="Motif (dépôt, retrait, salaire…)">
-          <button class="btn btn-primary" name="mode" value="credit">Créditer</button>
-          <button class="btn btn-danger-ghost" name="mode" value="debit">Débiter</button></form>` : ''}</section>` : ''}`;
+      ${isBanker(me) ? bankDesk(me, client, cAcc) : ''}`;
   },
 };
+
+/* Guichet : la direction et les cadres agissent directement,
+   le personnel envoie une demande que la direction accepte ou refuse. */
+function bankDesk(me, client, cAcc) {
+  const boss = isBankBoss(me), dir = isBankDirection(me);
+  const rq = sub('bankReq', { limit: 100 });
+  const all = Object.entries(rq.data || {}).map(([id, r]) => Object.assign({ id }, r));
+  const pending = all.filter(r => r.status === 'pending').sort((a, b) => a.ts - b.ts);
+  const mine = all.filter(r => r.by === App.key).sort((a, b) => b.ts - a.ts).slice(0, 8);
+  const ST = { pending: ['En attente', 'pill-neutral'], ok: ['Acceptée', 'pill-ok'], no: ['Refusée', 'pill-danger'] };
+  const reqLine = r => `${r.mode === 'credit' ? 'Crédit' : 'Prélèvement'} de <strong>${money(r.amount)}</strong> · ${esc(displayName(userOf(r.client)))}`;
+  return `<section class="card"><div class="card-head"><h3>${icon('bank', 18)} Guichet</h3><span class="pill">${boss ? (dir ? 'Direction' : 'Cadre') : 'Validation par la direction'}</span></div>
+      ${boss ? '' : `<p class="muted small">Chaque opération est envoyée à la direction de la banque, qui l'accepte ou la refuse. Seuls la direction et les cadres peuvent prélever de l'argent directement.</p>`}
+      <div class="field"><label for="bk-client">Client</label><select id="bk-client" data-input="bank-client"><option value="">Choisir un client…</option>${userOptions(client)}</select></div>
+      ${client ? `<p>Solde de ${esc(displayName(App.users[client]))} : <strong>${cAcc && cAcc.loaded ? money(cAcc.data && cAcc.data.balance != null ? cAcc.data.balance : START_BALANCE) : '…'}</strong></p>
+      <form data-form="bank-teller" data-key="${esc(client)}" class="row-form">
+        <input name="amount" type="number" min="1" required placeholder="Montant $">
+        <input name="label" maxlength="80" required placeholder="Motif (dépôt, retrait, salaire…)">
+        <button class="btn btn-primary" name="mode" value="credit">${boss ? 'Créditer' : 'Demander un crédit'}</button>
+        <button class="btn btn-danger-ghost" name="mode" value="debit">${boss ? 'Prélever' : 'Demander un prélèvement'}</button></form>` : ''}
+    </section>
+    ${dir ? `<section class="card"><div class="card-head"><h3>${icon('check', 18)} Demandes à valider</h3><span class="muted small">${pending.length}</span></div>
+      ${!rq.loaded ? '<div class="spinner"></div>' : pending.length ? `<ul class="people">${pending.map(r => `<li class="person static">${avatar(userOf(r.by), 36, r.by)}<div class="person-txt"><strong>${reqLine(r)}</strong><span>${esc(r.label)} · demandé par ${esc(displayName(userOf(r.by)))} ${ago(r.ts)}</span></div>
+        <div class="btn-row"><button class="btn btn-sm btn-danger-ghost" data-action="bankreq-no" data-id="${esc(r.id)}">Refuser</button><button class="btn btn-sm btn-primary" data-action="bankreq-ok" data-id="${esc(r.id)}">Accepter</button></div></li>`).join('')}</ul>` : '<p class="empty">Aucune demande en attente.</p>'}</section>` : ''}
+    ${!boss && mine.length ? `<section class="card"><div class="card-head"><h3>${icon('list', 18)} Mes demandes</h3></div>
+      <ul class="people">${mine.map(r => `<li class="person static"><div class="person-txt"><strong>${reqLine(r)}</strong><span>${esc(r.label)} · ${ago(r.ts)}${r.decidedBy ? ' · ' + esc(displayName(userOf(r.decidedBy))) : ''}</span></div><span class="pill ${ST[r.status][1]}">${ST[r.status][0]}</span></li>`).join('')}</ul></section>` : ''}`;
+}
+async function decideBankReq(id, ok) {
+  if (!isBankDirection(App.me)) throw new Error('Réservé à la direction de la banque.');
+  const r = await DB.get('bankReq/' + id);
+  if (!r || r.status !== 'pending') throw new Error('Demande déjà traitée.');
+  if (r.by === App.key && !isStaff(App.me)) throw new Error('Vous ne pouvez pas valider votre propre demande.');
+  let bal = null;
+  if (ok) bal = await moveMoney(r.client, r.mode === 'credit' ? r.amount : -r.amount, `${r.mode === 'credit' ? 'Dépôt' : 'Prélèvement'} au guichet — ${r.label}`);
+  await DB.update('bankReq/' + id, { status: ok ? 'ok' : 'no', decidedBy: App.key, decidedTs: now() });
+  const what = `${r.mode === 'credit' ? 'Crédit' : 'Prélèvement'} de ${money(r.amount)} pour ${displayName(userOf(r.client))}`;
+  notify(r.by, ok ? 'Demande acceptée' : 'Demande refusée', `${what} (${r.label}) — ${ok ? 'accepté' : 'refusé'} par ${displayName(App.me)}.`, '#/banque');
+  if (ok) {
+    notify(r.client, r.mode === 'credit' ? 'Compte crédité' : 'Compte débité', `${money(r.amount)} — ${r.label}. Nouveau solde : ${money(bal)}.`, '#/banque');
+    logAction(`${what} validé par ${displayName(App.me)} (demandé par ${displayName(userOf(r.by))}) : ${r.label}.`);
+  }
+  toast(ok ? 'Opération effectuée.' : 'Demande refusée.', ok ? 'ok' : '');
+}
 
 /* ---------- Auto-école ---------- */
 Pages.autoecole = {
@@ -149,6 +195,8 @@ Pages.radio = {
 Object.assign(Inputs, { 'bank-client': el => { App.ui.bankClient = el.value; scheduleRender(); } });
 Object.assign(Actions, {
   'radio-off': async () => { await DB.set('radioLive', { on: false }); },
+  'bankreq-ok': el => decideBankReq(el.dataset.id, true),
+  'bankreq-no': el => decideBankReq(el.dataset.id, false),
 });
 Object.assign(Forms, {
   'case-open': async f => {
@@ -190,6 +238,15 @@ Object.assign(Forms, {
   'bank-teller': async (f, e) => {
     if (!isBanker(App.me)) throw new Error('Réservé aux banquiers.');
     const k = f.dataset.key, mode = (e.submitter && e.submitter.value) || 'credit', amount = Math.floor(+f.amount.value), label = f.label.value.trim();
+    if (!(amount > 0)) throw new Error('Montant invalide.');
+    if (!isBankBoss(App.me)) {
+      await DB.push('bankReq', { client: k, mode, amount, label, by: App.key, status: 'pending', ts: now() });
+      const dirs = bankDirectors().filter(d => d !== App.key);
+      await Promise.all(dirs.map(d => notify(d, 'Paiement à valider', `${displayName(App.me)} demande un ${mode === 'credit' ? 'crédit' : 'prélèvement'} de ${money(amount)} pour ${displayName(userOf(k))} : ${label}.`, '#/banque')));
+      f.amount.value = ''; f.label.value = '';
+      toast(dirs.length ? 'Demande envoyée à la direction.' : 'Demande enregistrée — aucun directeur nommé pour le moment.', 'ok');
+      return;
+    }
     const bal = await moveMoney(k, mode === 'credit' ? amount : -amount, `${mode === 'credit' ? 'Dépôt' : 'Retrait'} au guichet — ${label}`);
     notify(k, mode === 'credit' ? 'Compte crédité' : 'Compte débité', `${money(amount)} — ${label}. Nouveau solde : ${money(bal)}.`, '#/banque');
     logAction(`${mode === 'credit' ? 'Crédit' : 'Débit'} de ${money(amount)} pour ${displayName(userOf(k))} : ${label}.`);

@@ -142,6 +142,7 @@ const FACTIONS = {
     desc: 'Comptes, virements et coffres de la ville.',
     groups: [
       { name: 'Direction', ranks: [{ n: 'Directeur de la banque' }, { n: 'Directeur adjoint' }] },
+      { name: 'Cadres', ranks: [{ n: 'Directeur financier' }, { n: 'Responsable des coffres' }, { n: "Chef d'agence" }] },
       { name: 'Personnel', ranks: [{ n: 'Conseiller bancaire' }, { n: 'Guichetier' }] },
     ],
   },
