@@ -1084,3 +1084,14 @@ html.embed .public-nav { gap: 6px; }
 .onair-tag { padding: 4px 10px; border-radius: 6px; background: rgba(255,255,255,.14); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .onair.live .onair-tag { background: #ff3b30; animation: pulse 1.4s infinite; }
 .pradio .ic { color: #ff453a; }
+
+/* ---------- Immobilier ---------- */
+.props { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.props .card { margin: 0; }
+.prop { padding: 0; overflow: hidden; display: grid; }
+.prop-photo { position: relative; aspect-ratio: 16 / 10; background: var(--surface-2); color: var(--text-3); display: grid; place-items: center; }
+.prop-photo img { width: 100%; height: 100%; object-fit: cover; }
+.prop-photo .pill { position: absolute; top: 10px; left: 10px; }
+.prop-body { padding: 14px 16px 16px; display: grid; gap: 4px; }
+.prop-body p { margin: 0; }
+.prop-price { font-size: 20px; letter-spacing: -.02em; margin-top: 4px; }

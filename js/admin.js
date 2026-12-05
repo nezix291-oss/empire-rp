@@ -3,7 +3,7 @@
  * Administration : demandes de carte d'identité, comptes, permis, données.
  * ========================================================================= */
 
-const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests', 'promotions', 'casier', 'warns', 'notes', 'events', 'ideas', 'logs', 'config', 'applications', 'service', 'calls', 'wanted', 'reports', 'gallery', 'news', 'cases', 'bank', 'bankLog', 'radio', 'radioLive'];
+const DATA_ROOTS = ['users', 'auth', 'presence', 'messages', 'convMeta', 'userConvs', 'reads', 'notifs', 'pointsLog', 'requests', 'promotions', 'casier', 'warns', 'notes', 'events', 'ideas', 'logs', 'config', 'applications', 'service', 'calls', 'wanted', 'reports', 'gallery', 'news', 'cases', 'bank', 'bankLog', 'radio', 'radioLive', 'properties'];
 
 function pendingCounts() {
   const id = Object.values(App.idRequests || {}).filter(r => r.status === 'pending').length;

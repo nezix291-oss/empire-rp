@@ -18,7 +18,7 @@ const ROLE_GROUPS = [
   { name: 'Statut', roles: [['Citoyen', '#1abc9c'], ['Millionnaire', '#9b7bd0'], ['Milliardaire', '#6f4a9a']] },
   { name: 'Entreprises', roles: [
     ['PDG concessionnaire', '#1a237e'], ['PDG Immobilier', '#ff1493'],
-    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71']] },
+    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71'], ['Agent immobilier', '#ad1457']] },
   { name: 'Justice', roles: [['Juge', '#8b5a2b'], ['Procureur', '#6b4f3a'], ['Avocat', '#a0785a']] },
   { name: 'Mairie', roles: [['Conseiller municipal', '#c2185b']] },
   { name: 'Métiers de la ville', roles: [
@@ -45,6 +45,7 @@ const METIERS = [
   { id: 'Chauffeur de taxi', label: 'Chauffeur de taxi', desc: 'Transporte les citoyens à travers la ville.', faction: 'taxi', start: 'Chauffeur stagiaire' },
   { id: 'Banquier', label: 'Banquier', desc: 'Gère les comptes et les virements.', faction: 'banque', start: 'Guichetier' },
   { id: 'Livreur', label: 'Livreur', desc: 'Livre colis et commandes des entreprises.', faction: 'livraison', start: 'Livreur stagiaire' },
+  { id: 'Agent immobilier', label: 'Agent immobilier', desc: 'Vend et loue les biens de la ville.', faction: 'immobilier', start: 'Agent stagiaire' },
   { id: 'Animateur radio', label: 'Animateur radio', desc: 'Anime la radio de la ville et les flashs info.', faction: 'medias', start: 'Stagiaire' },
 ];
 
@@ -152,6 +153,14 @@ const FACTIONS = {
       { name: 'Livreurs', ranks: [{ n: 'Chef livreur' }, { n: 'Livreur' }, { n: 'Livreur stagiaire' }] },
     ],
   },
+  immobilier: {
+    name: 'Empire Immobilier', short: 'Immobilier', tab: 'Immobilier', roles: ['Agent immobilier'], chef: 'PDG Immobilier',
+    desc: 'Ventes et locations de maisons, appartements et locaux.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'PDG Immobilier' }, { n: "Directeur d'agence" }] },
+      { name: 'Agents', ranks: [{ n: 'Agent immobilier senior' }, { n: 'Agent immobilier' }, { n: 'Agent stagiaire' }] },
+    ],
+  },
   medias: {
     name: 'Médias de New York', short: 'Médias', tab: 'Médias', roles: ['Journaliste', 'Animateur radio'],
     desc: 'Le journal et la radio de la ville.',
@@ -214,6 +223,7 @@ const CHANNELS = [
   { id: 'ch_taxi', name: 'taxi', desc: 'Radio des chauffeurs', roles: ['Chauffeur de taxi'], factions: ['taxi'] },
   { id: 'ch_banque', name: 'banque', desc: 'Personnel de la banque', roles: ['Banquier'], factions: ['banque'] },
   { id: 'ch_livraison', name: 'livraison', desc: 'Tournées des livreurs', roles: ['Livreur'], factions: ['livraison'] },
+  { id: 'ch_immobilier', name: 'immobilier', desc: 'Agents et biens en vente', roles: ['Agent immobilier', 'PDG Immobilier'], factions: ['immobilier'] },
   { id: 'ch_medias', name: 'médias', desc: 'Rédaction et radio', roles: ['Journaliste', 'Animateur radio'], factions: ['medias'] },
   { id: 'ch_staff', name: 'staff', desc: 'Équipe d\'administration', staffOnly: true },
 ];

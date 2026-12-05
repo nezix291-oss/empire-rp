@@ -208,3 +208,90 @@ Object.assign(Forms, {
     f.text.value = '';
   },
 });
+
+/* ---------- Immobilier ---------- */
+Object.assign(ICONS, { house: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M10 20v-5h4v5"/>' });
+const isAgent = u => isStaff(u) || inBranch(u, 'immobilier');
+const PROP_STATUS = { dispo: ['Disponible', 'pill-ok'], vendu: ['Vendu', 'pill-danger'], loue: ['Loué', 'pill-neutral'] };
+Pages.immobilier = {
+  title: () => 'Immobilier',
+  render: () => {
+    const me = App.me, agent = isAgent(me);
+    const s = sub('properties', { limit: 80 });
+    const all = Object.entries(s.data || {}).map(([id, p]) => Object.assign({ id }, p));
+    const list = all.filter(p => p.status === 'dispo' || agent || p.buyer === App.key).sort((a, b) => (a.status !== 'dispo') - (b.status !== 'dispo') || b.ts - a.ts);
+    return `<div class="page-head"><p class="eyebrow">Empire Immobilier</p><h1>Immobilier.</h1><p class="lead">Maisons, appartements et locaux à vendre ou à louer. Le paiement se fait depuis ton compte en banque.</p></div>
+      ${agent ? `<section class="card"><div class="card-head"><h3>${icon('plus', 18)} Publier un bien</h3></div>
+        <form data-form="prop-new" class="form-stack">
+          <div class="row-2"><div class="field"><label for="pr-title">Bien</label><input id="pr-title" name="title" required maxlength="70" placeholder="Loft avec vue sur Central Park"></div>
+          <div class="field"><label for="pr-addr">Adresse</label><input id="pr-addr" name="addr" maxlength="70" placeholder="5th Avenue, Manhattan"></div></div>
+          <div class="row-3"><div class="field"><label for="pr-kind">Type</label><select id="pr-kind" name="kind"><option value="vente">Vente</option><option value="location">Location (par semaine)</option></select></div>
+          <div class="field"><label for="pr-price">Prix ($)</label><input id="pr-price" name="price" type="number" min="1" required></div>
+          <div class="field"><label for="pr-cat">Catégorie</label><select id="pr-cat" name="cat"><option>Appartement</option><option>Maison</option><option>Villa</option><option>Local commercial</option><option>Garage</option></select></div></div>
+          <div class="field"><label for="pr-desc">Description</label><textarea id="pr-desc" name="desc" rows="2" maxlength="400"></textarea></div>
+          <div class="btn-row"><label class="btn">${icon('camera', 16)} Photo<input type="file" accept="image/*" id="prop-photo" hidden></label><span class="muted small">${App.ui.propPhoto ? 'Photo ajoutée' : 'Facultatif'}</span><button class="btn btn-primary">Publier</button></div>
+        </form></section>` : ''}
+      ${!s.loaded ? '<div class="spinner"></div>' : list.length ? `<div class="props">${list.map(propCard).join('')}</div>` : '<div class="card"><p class="empty">Aucun bien disponible pour le moment.</p></div>'}`;
+  },
+};
+function propCard(p) {
+  const st = PROP_STATUS[p.status] || PROP_STATUS.dispo;
+  const visits = Object.keys(p.visits || {});
+  const mine = p.by === App.key || isStaff(App.me);
+  return `<article class="card prop">
+    <div class="prop-photo">${safeImg(p.photo) ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : icon('house', 44)}<span class="pill ${st[1]}">${st[0]}</span></div>
+    <div class="prop-body">
+      <p class="eyebrow">${esc(p.cat || '')} · ${p.kind === 'location' ? 'Location' : 'Vente'}</p>
+      <h3>${esc(p.title)}</h3>
+      ${p.addr ? `<p class="muted small">${esc(p.addr)}</p>` : ''}
+      ${p.desc ? `<p>${esc(p.desc)}</p>` : ''}
+      <strong class="prop-price">${money(p.price)}${p.kind === 'location' ? ' / semaine' : ''}</strong>
+      <span class="muted small">Agent : ${esc(displayName(userOf(p.by)))}${p.buyer ? ` · ${p.kind === 'location' ? 'locataire' : 'acheteur'} : ${esc(displayName(userOf(p.buyer)))}` : ''}</span>
+      ${p.status === 'dispo' && p.by !== App.key ? `<div class="btn-row">
+        <button class="btn btn-sm ${visits.includes(App.key) ? 'btn-primary' : ''}" data-action="prop-visit" data-id="${esc(p.id)}">${visits.includes(App.key) ? icon('check', 14) + ' Visite demandée' : 'Demander une visite'}</button>
+        <button class="btn btn-sm btn-primary" data-action="prop-buy" data-id="${esc(p.id)}">${p.kind === 'location' ? 'Louer' : 'Acheter'}</button></div>` : ''}
+      ${mine ? `<div class="btn-row">${visits.length ? `<span class="muted small">${visits.length} visite(s) : ${visits.map(k => esc(displayName(userOf(k)))).join(', ')}</span>` : ''}
+        ${p.status !== 'dispo' ? `<button class="btn btn-sm" data-action="prop-relist" data-id="${esc(p.id)}">Remettre en vente</button>` : ''}
+        <button class="icon-btn danger" data-action="prop-del" data-id="${esc(p.id)}" aria-label="Supprimer">${icon('trash', 16)}</button></div>` : ''}
+    </div></article>`;
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'prop-photo' || !e.target.files[0]) return;
+  try { App.ui.propPhoto = await compressImage(e.target.files[0], 800, .72); scheduleRender(); } catch (ex) { toast(ex.message, 'error'); }
+  e.target.value = '';
+});
+Object.assign(Actions, {
+  'prop-visit': async el => {
+    const p = await DB.get('properties/' + el.dataset.id); if (!p) return;
+    const path = `properties/${el.dataset.id}/visits/${App.key}`;
+    if (await DB.get(path)) return DB.remove(path);
+    await DB.set(path, now());
+    notify(p.by, 'Demande de visite', `${displayName(App.me)} veut visiter « ${p.title} ».`, '#/immobilier');
+    toast('Demande de visite envoyée à l\'agent.', 'ok');
+  },
+  'prop-buy': async el => {
+    const id = el.dataset.id, p = await DB.get('properties/' + id);
+    if (!p || p.status !== 'dispo') return toast('Ce bien n\'est plus disponible.');
+    const verb = p.kind === 'location' ? 'Louer' : 'Acheter';
+    if (!await confirmBox(`${verb} ce bien`, `${p.title} — ${money(p.price)}${p.kind === 'location' ? ' pour la première semaine' : ''}. La somme sera prélevée sur ton compte.`, verb)) return;
+    await moveMoney(App.key, -p.price, `${verb} : ${p.title}`);
+    await moveMoney(p.by, p.price, `${p.kind === 'location' ? 'Loyer' : 'Vente'} : ${p.title} (${displayName(App.me)})`);
+    await DB.update('properties/' + id, { status: p.kind === 'location' ? 'loue' : 'vendu', buyer: App.key, soldTs: now() });
+    notify(p.by, p.kind === 'location' ? 'Bien loué' : 'Bien vendu', `${displayName(App.me)} a ${p.kind === 'location' ? 'loué' : 'acheté'} « ${p.title} » (${money(p.price)}).`, '#/immobilier');
+    logAction(`${displayName(App.me)} a ${p.kind === 'location' ? 'loué' : 'acheté'} « ${p.title} » pour ${money(p.price)}.`);
+    toast(`Félicitations, « ${p.title} » est à toi !`, 'ok');
+  },
+  'prop-relist': async el => { await DB.update('properties/' + el.dataset.id, { status: 'dispo', buyer: null, visits: null }); },
+  'prop-del': async el => { if (await confirmBox('Supprimer l\'annonce', 'Elle disparaîtra définitivement.', 'Supprimer', true)) DB.remove('properties/' + el.dataset.id); },
+});
+Object.assign(Forms, {
+  'prop-new': async f => {
+    if (!isAgent(App.me)) throw new Error('Réservé aux agents immobiliers.');
+    const p = { title: f.title.value.trim(), addr: f.addr.value.trim(), kind: f.kind.value, price: Math.floor(+f.price.value), cat: f.cat.value, desc: f.desc.value.trim(), photo: App.ui.propPhoto || '', by: App.key, ts: now(), status: 'dispo' };
+    await DB.push('properties', p);
+    App.ui.propPhoto = null; f.reset();
+    logAction(`Annonce immobilière publiée : ${p.title}.`);
+    discord(`🏠 **${p.kind === 'location' ? 'À louer' : 'À vendre'}** — ${p.title}${p.addr ? ` (${p.addr})` : ''} : ${money(p.price)}${p.kind === 'location' ? ' / semaine' : ''}`);
+    toast('Annonce publiée.', 'ok');
+  },
+});

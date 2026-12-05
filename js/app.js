@@ -122,6 +122,7 @@ function navItems() {
     { id: 'tribunal', label: 'Tribunal', icon: 'gavel', c: '#8b5a2b' },
     { id: 'banque', label: 'Banque', icon: 'bank', c: '#2e7d32' },
     ...(isInstructor(me) ? [{ id: 'autoecole', label: 'Auto-école', icon: 'steering', c: '#0a8a8f', badge: Object.values(App.users).reduce((n, u) => n + Object.keys(u.licReq || {}).length, 0) }] : []),
+    { id: 'immobilier', label: 'Immobilier', icon: 'house', c: '#ad1457' },
     { id: 'radio', label: 'Radio', icon: 'radio', c: '#455a64' },
     { id: 'gallery', label: 'Galerie', icon: 'image', c: '#5b6b7f' },
     { id: 'news', label: 'Journal', icon: 'news', c: '#3a3a3c' },

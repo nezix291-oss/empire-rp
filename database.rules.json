@@ -219,6 +219,12 @@
     "radioLive": {
       ".read": true,
       ".write": true
+    },
+    "properties": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
     }
   }
 }
