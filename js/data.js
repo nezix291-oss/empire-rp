@@ -18,7 +18,12 @@ const ROLE_GROUPS = [
   { name: 'Statut', roles: [['Citoyen', '#1abc9c'], ['Millionnaire', '#9b7bd0'], ['Milliardaire', '#6f4a9a']] },
   { name: 'Entreprises', roles: [
     ['PDG concessionnaire', '#1a237e'], ['PDG Immobilier', '#ff1493'],
-    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71'], ['Journaliste', '#5b6b7f']] },
+    ['PDG Mécano', '#95a5a6'], ['Producteur de Film', '#2ecc71']] },
+  { name: 'Justice', roles: [['Juge', '#8b5a2b'], ['Procureur', '#6b4f3a'], ['Avocat', '#a0785a']] },
+  { name: 'Mairie', roles: [['Conseiller municipal', '#c2185b']] },
+  { name: 'Métiers de la ville', roles: [
+    ['Moniteur d\'auto-école', '#0a8a8f'], ['Chauffeur de taxi', '#d4a017'], ['Banquier', '#2e7d32'], ['Livreur', '#6d4c41']] },
+  { name: 'Médias', roles: [['Journaliste', '#5b6b7f'], ['Animateur radio', '#455a64']] },
 ];
 const ROLE_COLORS = {};
 ROLE_GROUPS.forEach(g => g.roles.forEach(([n, c]) => { ROLE_COLORS[n] = c; }));
@@ -35,6 +40,12 @@ const METIERS = [
   { id: 'Garde frontières', label: 'Garde-frontières', desc: 'Contrôle des entrées et sorties de la ville.', faction: 'gf', start: 'Agent stagiaire' },
   { id: 'Hors-la-loi', label: 'Hors-la-loi', desc: 'Organisation H.L — braquages, trafics, territoires.', faction: 'hl', start: 'Recrue' },
   { id: 'Infiltré', label: 'Infiltré', desc: 'Agent sous couverture. Rôle confidentiel.', faction: 'inf', start: 'Agent en formation' },
+  { id: 'Avocat', label: 'Avocat', desc: 'Défend les citoyens devant le tribunal.', faction: 'justice', start: 'Avocat stagiaire' },
+  { id: 'Moniteur d\'auto-école', label: 'Moniteur d\'auto-école', desc: 'Fait passer et délivre les permis.', faction: 'autoecole', start: 'Moniteur stagiaire' },
+  { id: 'Chauffeur de taxi', label: 'Chauffeur de taxi', desc: 'Transporte les citoyens à travers la ville.', faction: 'taxi', start: 'Chauffeur stagiaire' },
+  { id: 'Banquier', label: 'Banquier', desc: 'Gère les comptes et les virements.', faction: 'banque', start: 'Guichetier' },
+  { id: 'Livreur', label: 'Livreur', desc: 'Livre colis et commandes des entreprises.', faction: 'livraison', start: 'Livreur stagiaire' },
+  { id: 'Animateur radio', label: 'Animateur radio', desc: 'Anime la radio de la ville et les flashs info.', faction: 'medias', start: 'Stagiaire' },
 ];
 
 /* Hiérarchies. "alt" = grade équivalent dans l'unité d'élite. */
@@ -92,6 +103,63 @@ const FACTIONS = {
       { name: 'Agents', ranks: [{ n: 'Agent confirmé' }, { n: 'Agent' }, { n: 'Agent en formation' }] },
     ],
   },
+  justice: {
+    name: 'Tribunal de New York', short: 'Justice', tab: 'Justice', roles: ['Juge', 'Procureur', 'Avocat'],
+    desc: 'Juges, procureurs et avocats : chaque affaire passe devant le tribunal.',
+    groups: [
+      { name: 'Magistrature', ranks: [{ n: 'Président du tribunal' }, { n: 'Juge' }] },
+      { name: 'Parquet', ranks: [{ n: 'Procureur général' }, { n: 'Procureur' }, { n: 'Substitut du procureur' }] },
+      { name: 'Barreau', ranks: [{ n: 'Bâtonnier' }, { n: 'Avocat associé' }, { n: 'Avocat' }, { n: 'Avocat stagiaire' }] },
+    ],
+  },
+  mairie: {
+    name: 'Mairie de New York', short: 'Mairie', tab: 'Mairie', roles: ['Maire', 'Conseiller municipal'],
+    desc: 'Le Maire et son conseil municipal décident pour la ville.',
+    groups: [
+      { name: 'Exécutif', ranks: [{ n: 'Maire' }, { n: 'Premier adjoint' }] },
+      { name: 'Conseil', ranks: [{ n: 'Adjoint' }, { n: 'Conseiller municipal' }, { n: 'Secrétaire de mairie' }] },
+    ],
+  },
+  autoecole: {
+    name: 'Auto-école de New York', short: 'Auto-école', tab: 'Auto-école', roles: ['Moniteur d\'auto-école'],
+    desc: 'Les moniteurs font passer les examens et délivrent les permis.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Directeur de l\'auto-école' }] },
+      { name: 'Moniteurs', ranks: [{ n: 'Moniteur principal' }, { n: 'Moniteur' }, { n: 'Moniteur stagiaire' }] },
+    ],
+  },
+  taxi: {
+    name: 'Yellow Taxi NYC', short: 'Taxi', tab: 'Taxi', roles: ['Chauffeur de taxi'],
+    desc: 'La compagnie de taxis de la ville.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Gérant' }] },
+      { name: 'Chauffeurs', ranks: [{ n: 'Chef d\'équipe' }, { n: 'Chauffeur' }, { n: 'Chauffeur stagiaire' }] },
+    ],
+  },
+  banque: {
+    name: 'Banque centrale de New York', short: 'Banque', tab: 'Banque', roles: ['Banquier'],
+    desc: 'Comptes, virements et coffres de la ville.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Directeur de la banque' }, { n: 'Directeur adjoint' }] },
+      { name: 'Personnel', ranks: [{ n: 'Conseiller bancaire' }, { n: 'Guichetier' }] },
+    ],
+  },
+  livraison: {
+    name: 'NY Express Livraison', short: 'Livraison', tab: 'Livraison', roles: ['Livreur'],
+    desc: 'Colis et commandes livrés partout en ville.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Gérant' }] },
+      { name: 'Livreurs', ranks: [{ n: 'Chef livreur' }, { n: 'Livreur' }, { n: 'Livreur stagiaire' }] },
+    ],
+  },
+  medias: {
+    name: 'Médias de New York', short: 'Médias', tab: 'Médias', roles: ['Journaliste', 'Animateur radio'],
+    desc: 'Le journal et la radio de la ville.',
+    groups: [
+      { name: 'Direction', ranks: [{ n: 'Rédacteur en chef' }] },
+      { name: 'Équipe', ranks: [{ n: 'Journaliste' }, { n: 'Animateur radio' }, { n: 'Stagiaire' }] },
+    ],
+  },
   hl: {
     name: 'Hors-la-loi', short: 'H.L', tab: 'Hors-la-loi', roles: ['Hors-la-loi'], chef: 'Chef métiers Hors-la-loi',
     desc: 'L\'organisation criminelle de la ville. Discipline, loyauté, silence.',
@@ -140,6 +208,13 @@ const CHANNELS = [
   { id: 'ch_gouv', name: 'gouvernement', desc: 'Mairie et U.S. Government', roles: ['Maire'], factions: ['usg'] },
   { id: 'ch_cercle', name: 'cercle-privé', desc: 'Réservé aux millionnaires et milliardaires', roles: ['Millionnaire', 'Milliardaire'] },
   { id: 'ch_entreprises', name: 'entreprises', desc: 'Chefs d\'entreprise de la ville', roles: ['PDG concessionnaire', 'PDG Immobilier', 'PDG Mécano', 'Producteur de Film'] },
+  { id: 'ch_tribunal', name: 'tribunal', desc: 'Juges, procureurs et avocats', roles: ['Juge', 'Procureur', 'Avocat'], factions: ['justice'] },
+  { id: 'ch_mairie', name: 'conseil-municipal', desc: 'Le Maire et ses conseillers', roles: ['Maire', 'Conseiller municipal'], factions: ['mairie'] },
+  { id: 'ch_autoecole', name: 'auto-école', desc: 'Moniteurs et examens', roles: ['Moniteur d\'auto-école'], factions: ['autoecole'] },
+  { id: 'ch_taxi', name: 'taxi', desc: 'Radio des chauffeurs', roles: ['Chauffeur de taxi'], factions: ['taxi'] },
+  { id: 'ch_banque', name: 'banque', desc: 'Personnel de la banque', roles: ['Banquier'], factions: ['banque'] },
+  { id: 'ch_livraison', name: 'livraison', desc: 'Tournées des livreurs', roles: ['Livreur'], factions: ['livraison'] },
+  { id: 'ch_medias', name: 'médias', desc: 'Rédaction et radio', roles: ['Journaliste', 'Animateur radio'], factions: ['medias'] },
   { id: 'ch_staff', name: 'staff', desc: 'Équipe d\'administration', staffOnly: true },
 ];
 

@@ -185,6 +185,40 @@
       "$id": {
         ".write": true
       }
+    },
+    "cases": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
+    "bank": {
+      "$user": {
+        ".read": true,
+        ".write": true,
+        "balance": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    },
+    "bankLog": {
+      "$user": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$id": {
+          ".write": true
+        }
+      }
+    },
+    "radio": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
+    "radioLive": {
+      ".read": true,
+      ".write": true
     }
   }
 }

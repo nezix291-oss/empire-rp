@@ -67,7 +67,7 @@ function renderGame() {
 }
 
 /* ---------- Interface téléphone ---------- */
-const APP_LABELS = { id: 'Portefeuille', hierarchy: 'Hiérarchie', promotions: 'Carrière', candidatures: 'Postuler', classement: 'Classement', ideas: 'Idées', settings: 'Réglages', cercle: 'Le Cercle', admin: 'Admin', rules: 'Règlement', events: 'Agenda', urgences: 'Urgences', wanted: 'Recherchés', gallery: 'Galerie', news: 'Journal', service: 'Service' };
+const APP_LABELS = { id: 'Portefeuille', hierarchy: 'Hiérarchie', promotions: 'Carrière', candidatures: 'Postuler', classement: 'Classement', ideas: 'Idées', settings: 'Réglages', cercle: 'Le Cercle', admin: 'Admin', rules: 'Règlement', events: 'Agenda', urgences: 'Urgences', wanted: 'Recherchés', gallery: 'Galerie', news: 'Journal', service: 'Service', tribunal: 'Tribunal', banque: 'Banque', autoecole: 'Auto-école', radio: 'Radio' };
 function phoneApps() {
   return navItems().filter(n => n.id !== 'home').map(n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon }));
 }
@@ -97,6 +97,7 @@ function springboard() {
       <strong>${fmtTime(now())}</strong>
       <span class="pdate">${esc(rpWeather())}${svc && svc.on ? ' · en service' : ''}</span>
     </div>
+    ${(() => { const L = sub('radioLive').data; return L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''; })()}
     ${!EMBED && !isStandalone() ? `<div class="pinstall">${icon('download', 16)}<span>Ajoute ${esc(CFG.serverName)} à ton écran d'accueil : menu du navigateur → « Ajouter à l'écran d'accueil ».</span></div>` : ''}
     <div class="pgrid">${grid.map(a => appIcon(a)).join('')}</div>
     <div class="pdock">${dock.map(a => appIcon(a, true)).join('')}</div>

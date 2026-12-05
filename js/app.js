@@ -119,6 +119,10 @@ function navItems() {
     { id: 'wanted', label: 'Recherchés', icon: 'target', c: '#8b1e1e' },
     { id: 'permis', label: 'Permis', icon: 'car', c: '#ff453a' },
     { id: 'id', label: 'Carte d\'identité', icon: 'id', c: '#636366' },
+    { id: 'tribunal', label: 'Tribunal', icon: 'gavel', c: '#8b5a2b' },
+    { id: 'banque', label: 'Banque', icon: 'bank', c: '#2e7d32' },
+    ...(isInstructor(me) ? [{ id: 'autoecole', label: 'Auto-école', icon: 'steering', c: '#0a8a8f', badge: Object.values(App.users).reduce((n, u) => n + Object.keys(u.licReq || {}).length, 0) }] : []),
+    { id: 'radio', label: 'Radio', icon: 'radio', c: '#455a64' },
     { id: 'gallery', label: 'Galerie', icon: 'image', c: '#5b6b7f' },
     { id: 'news', label: 'Journal', icon: 'news', c: '#3a3a3c' },
     { id: 'classement', label: 'Classement', icon: 'trophy', c: '#b8912f' },
@@ -321,6 +325,10 @@ const Actions = Object.assign({
   'req-license': async el => {
     const lic = el.dataset.lic;
     await DB.set(`users/${App.key}/licReq/${lic}`, now());
+    const L = (LICENSES.find(l => l.id === lic) || {}).name || lic;
+    let mon = Object.keys(App.users).filter(k => inBranch(App.users[k], 'autoecole'));
+    if (!mon.length) mon = Object.keys(App.users).filter(k => isStaff(App.users[k]));
+    mon.filter(k => k !== App.key).forEach(k => notify(k, 'Demande de permis', `${displayName(App.me)} demande le ${L}.`, '#/autoecole'));
     toast('Demande envoyée au staff.', 'ok');
   },
   'open-notifs': () => {

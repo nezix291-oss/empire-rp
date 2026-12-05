@@ -1,0 +1,210 @@
+'use strict';
+/* =========================================================================
+ * Applis de la ville : Tribunal, Banque, Auto-école, Radio.
+ * ========================================================================= */
+
+Object.assign(ICONS, {
+  gavel: '<path d="m14 4 6 6M11.5 6.5l6 6M13 5l-6 6 3 3 6-6M8.5 12.5 3 18l3 3 5.5-5.5M4 21h9"/>',
+  bank: '<path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18"/>',
+  radio: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="m7 8 9-5M7.5 14h.01M7 12h0"/><circle cx="15.5" cy="14" r="2.5"/>',
+  steering: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10.2 11.2 4 9.5M13.8 11.2 20 9.5"/>',
+});
+
+const START_BALANCE = 2500;
+const isJustice = u => isStaff(u) || inBranch(u, 'justice');
+const isJudge = u => isStaff(u) || hasRole(u, 'Juge') || ['Président du tribunal', 'Juge'].includes((u.grades || {}).justice);
+const isProsecutor = u => isStaff(u) || hasRole(u, 'Procureur') || /Procureur/.test((u.grades || {}).justice || '');
+const isBanker = u => isStaff(u) || inBranch(u, 'banque');
+const isInstructor = u => isStaff(u) || inBranch(u, 'autoecole');
+const isHost = u => isStaff(u) || hasRole(u, 'Animateur radio') || hasRole(u, 'Journaliste');
+const money = n => `${Number(n || 0).toLocaleString('fr-FR')} $`;
+const userOptions = (sel, filter) => Object.keys(App.users).filter(k => !filter || filter(App.users[k], k))
+  .sort((a, b) => displayName(App.users[a]).localeCompare(displayName(App.users[b])))
+  .map(k => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(displayName(App.users[k]))} (@${esc(App.users[k].pseudo)})</option>`).join('');
+
+/* ---------- Tribunal ---------- */
+const VERDICTS = { relaxe: 'Relaxe', amende: 'Amende', prison: 'Prison' };
+Pages.tribunal = {
+  title: () => 'Tribunal',
+  render: () => {
+    const me = App.me;
+    const s = sub('cases', { limit: 80 });
+    const list = Object.entries(s.data || {}).map(([id, c]) => Object.assign({ id }, c)).sort((a, b) => (a.status === 'judged') - (b.status === 'judged') || b.ts - a.ts);
+    const canOpen = isProsecutor(me) || isJudge(me);
+    return `<div class="page-head"><p class="eyebrow">Justice</p><h1>Tribunal.</h1><p class="lead">Les affaires de la ville, de l'accusation au verdict. Les audiences sont publiques.</p></div>
+      ${canOpen ? `<section class="card"><div class="card-head"><h3>${icon('plus', 18)} Ouvrir une affaire</h3></div>
+        <form data-form="case-open" class="form-stack">
+          <div class="row-2"><div class="field"><label for="cs-acc">Accusé</label><select id="cs-acc" name="accused" required><option value="">Choisir…</option>${userOptions()}</select></div>
+          <div class="field"><label for="cs-date">Audience</label><input id="cs-date" name="date" type="datetime-local"></div></div>
+          <div class="field"><label for="cs-charges">Chefs d'accusation</label><input id="cs-charges" name="charges" required maxlength="200" placeholder="Braquage à main armée, refus d'obtempérer"></div>
+          <div class="row-2"><div class="field"><label for="cs-av">Avocat de la défense</label><select id="cs-av" name="avocat"><option value="">Aucun / commis d'office</option>${userOptions('', u => inBranch(u, 'justice'))}</select></div>
+          <div class="field"><label for="cs-juge">Juge</label><select id="cs-juge" name="juge"><option value="">À désigner</option>${userOptions('', u => isJudge(u))}</select></div></div>
+          <div><button class="btn btn-primary">Ouvrir l'affaire</button></div></form></section>` : ''}
+      ${!s.loaded ? '<div class="spinner"></div>' : list.length ? list.map(caseCard).join('') : '<div class="card"><p class="empty">Aucune affaire en cours.</p></div>'}`;
+  },
+};
+function caseCard(c) {
+  const me = App.me, acc = userOf(c.accused);
+  const party = [c.juge, c.procureur, c.avocat].includes(App.key) || isStaff(me);
+  const canJudge = c.status !== 'judged' && (c.juge === App.key || (!c.juge && isJudge(me)) || isStaff(me));
+  const notes = Object.values(c.notes || {}).sort((a, b) => a.ts - b.ts);
+  const role = k => k ? `<span class="link-name" data-action="profile" data-key="${esc(k)}">${esc(displayName(userOf(k)))}</span>` : '<span class="muted">—</span>';
+  const v = c.verdict;
+  return `<article class="card case">
+    <div class="between wrap"><div><p class="eyebrow">Affaire n° ${esc(c.id.slice(-5).toUpperCase())}${c.date ? ' · audience ' + new Date(c.date).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+      <h3>Le peuple contre ${esc(displayName(acc))}</h3></div>
+      <span class="pill ${c.status === 'judged' ? (v && v.kind === 'relaxe' ? 'pill-ok' : 'pill-danger') : 'pill-neutral'}">${c.status === 'judged' ? VERDICTS[v.kind] : 'À juger'}</span></div>
+    <p><strong>Chefs d'accusation :</strong> ${esc(c.charges)}</p>
+    <dl class="kv cols"><dt>Juge</dt><dd>${role(c.juge)}</dd><dt>Procureur</dt><dd>${role(c.procureur)}</dd><dt>Défense</dt><dd>${role(c.avocat)}</dd></dl>
+    ${v ? `<div class="verdict"><strong>Verdict : ${VERDICTS[v.kind]}${v.kind === 'amende' ? ' de ' + money(v.amount) : v.kind === 'prison' ? ` de ${v.minutes} minutes` : ''}</strong>${v.text ? `<p>${esc(v.text)}</p>` : ''}<span class="muted small">Rendu le ${fmtDate(v.ts)} par ${esc(displayName(userOf(v.by)))}</span></div>` : ''}
+    ${notes.length ? `<ul class="history">${notes.map(n => `<li><span class="delta pos">${icon('pen', 13)}</span><div><p>${esc(n.text)}</p><span>${esc(displayName(userOf(n.by)))} · ${fmtTime(n.ts)}</span></div></li>`).join('')}</ul>` : ''}
+    ${party && c.status !== 'judged' ? `<form data-form="case-note" data-id="${esc(c.id)}" class="row-form"><input name="text" required maxlength="400" placeholder="Réquisitoire, plaidoirie, pièce du dossier…"><button class="btn">Ajouter</button></form>` : ''}
+    ${canJudge ? `<form data-form="case-judge" data-id="${esc(c.id)}" class="row-form">
+      <select name="kind">${Object.entries(VERDICTS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+      <input name="amount" type="number" min="0" step="50" placeholder="Montant $ ou minutes">
+      <input name="text" maxlength="300" placeholder="Motivation du jugement">
+      <button class="btn btn-primary">${icon('gavel', 15)} Rendre le verdict</button></form>` : ''}
+  </article>`;
+}
+
+/* ---------- Banque ---------- */
+async function balanceOf(k) { const b = await DB.get(`bank/${k}/balance`); return b == null ? START_BALANCE : b; }
+async function moveMoney(k, delta, label) {
+  const bal = await balanceOf(k);
+  if (bal + delta < 0) throw new Error(`Solde insuffisant (${money(bal)}).`);
+  await DB.set(`bank/${k}/balance`, bal + delta);
+  await DB.push('bankLog/' + k, { delta, label, by: App.key, ts: now() });
+  return bal + delta;
+}
+Pages.banque = {
+  title: () => 'Banque',
+  render: () => {
+    const me = App.me;
+    const acc = sub('bank/' + App.key), log = sub('bankLog/' + App.key, { limit: 30 });
+    const bal = acc.data && acc.data.balance != null ? acc.data.balance : START_BALANCE;
+    const ops = Object.values(log.data || {}).sort((a, b) => b.ts - a.ts);
+    const client = App.ui.bankClient && App.users[App.ui.bankClient] ? App.ui.bankClient : '';
+    const cAcc = isBanker(me) && client ? sub('bank/' + client) : null;
+    return `<section class="bank-card"><p class="eyebrow">${esc(CFG.serverName)} · Compte courant</p>
+        <strong>${acc.loaded ? money(bal) : '…'}</strong><span>${esc(displayName(me))} · RIB ${esc(String(me.idNumber || '').replace(/\s/g, '').slice(0, 9))}</span></section>
+      <div class="grid g-2">
+        <section class="card"><div class="card-head"><h3>${icon('send', 18)} Faire un virement</h3></div>
+          <form data-form="bank-transfer" class="form-stack">
+            <div class="field"><label for="bk-to">Destinataire</label><select id="bk-to" name="to" required><option value="">Choisir…</option>${userOptions('', (u, k) => k !== App.key)}</select></div>
+            <div class="row-2"><div class="field"><label for="bk-amt">Montant ($)</label><input id="bk-amt" name="amount" type="number" min="1" required></div>
+            <div class="field"><label for="bk-lbl">Motif</label><input id="bk-lbl" name="label" maxlength="80" placeholder="Loyer, achat de véhicule…"></div></div>
+            <p class="form-error"></p><div><button class="btn btn-primary">Envoyer</button></div></form></section>
+        <section class="card"><div class="card-head"><h3>${icon('list', 18)} Dernières opérations</h3></div>
+          ${!log.loaded ? '<div class="spinner"></div>' : ops.length ? `<ul class="history">${ops.map(o => `<li><span class="delta ${o.delta < 0 ? 'neg' : 'pos'}">${o.delta > 0 ? '+' : '−'}</span><div><strong>${money(Math.abs(o.delta))}</strong><p>${esc(o.label)}</p><span>${fmtDate(o.ts)} à ${fmtTime(o.ts)}</span></div></li>`).join('')}</ul>` : '<p class="empty">Aucune opération.</p>'}</section>
+      </div>
+      ${isBanker(me) ? `<section class="card"><div class="card-head"><h3>${icon('bank', 18)} Guichet (banquiers)</h3></div>
+        <div class="field"><label for="bk-client">Client</label><select id="bk-client" data-input="bank-client"><option value="">Choisir un client…</option>${userOptions(client)}</select></div>
+        ${client ? `<p>Solde de ${esc(displayName(App.users[client]))} : <strong>${cAcc && cAcc.loaded ? money(cAcc.data && cAcc.data.balance != null ? cAcc.data.balance : START_BALANCE) : '…'}</strong></p>
+        <form data-form="bank-teller" data-key="${esc(client)}" class="row-form">
+          <input name="amount" type="number" min="1" required placeholder="Montant $">
+          <input name="label" maxlength="80" required placeholder="Motif (dépôt, retrait, salaire…)">
+          <button class="btn btn-primary" name="mode" value="credit">Créditer</button>
+          <button class="btn btn-danger-ghost" name="mode" value="debit">Débiter</button></form>` : ''}</section>` : ''}`;
+  },
+};
+
+/* ---------- Auto-école ---------- */
+Pages.autoecole = {
+  title: () => 'Auto-école',
+  render: () => {
+    if (!isInstructor(App.me)) return `<div class="card notice">${icon('lock')}<span>Réservé aux moniteurs d'auto-école.</span></div>`;
+    const reqs = [];
+    Object.entries(App.users).forEach(([k, u]) => Object.entries(u.licReq || {}).forEach(([lic, ts]) => reqs.push({ k, u, lic, ts })));
+    reqs.sort((a, b) => a.ts - b.ts);
+    return `<div class="page-head"><p class="eyebrow">Auto-école</p><h1>Examens du permis.</h1><p class="lead">Faites passer l'épreuve pratique en jeu, puis délivrez ou refusez le permis ici.</p></div>
+      <section class="card"><div class="card-head"><h3>${icon('steering', 18)} Candidats en attente</h3><span class="muted small">${reqs.length}</span></div>
+      ${reqs.length ? `<ul class="people">${reqs.map(r => {
+        const L = LICENSES.find(l => l.id === r.lic) || { name: r.lic };
+        const q = r.u.quiz || {};
+        return `<li class="person static">${avatar(r.u, 36, r.k)}<div class="person-txt"><strong>${esc(displayName(r.u))} — ${esc(L.name)}</strong><span>Demandé ${ago(r.ts)} · code ${q.passed ? `réussi (${q.best}/10)` : 'non passé'} · ${r.u.points == null ? MAX_POINTS : r.u.points} points</span></div>
+          <div class="btn-row"><button class="btn btn-sm btn-danger-ghost" data-action="lic-reject" data-key="${esc(r.k)}" data-lic="${esc(r.lic)}">Refuser</button><button class="btn btn-sm btn-primary" data-action="lic-approve" data-key="${esc(r.k)}" data-lic="${esc(r.lic)}">Délivrer</button></div></li>`;
+      }).join('')}</ul>` : '<p class="empty">Aucun candidat en attente.</p>'}</section>`;
+  },
+};
+
+/* ---------- Radio ---------- */
+Pages.radio = {
+  title: () => 'Radio',
+  render: () => {
+    const live = sub('radioLive'), fl = sub('radio', { limit: 30 });
+    const L = live.data, flashes = Object.values(fl.data || {}).sort((a, b) => b.ts - a.ts);
+    const host = isHost(App.me);
+    return `<section class="onair ${L && L.on ? 'live' : ''}"><span class="onair-tag">${L && L.on ? 'En direct' : 'Hors antenne'}</span>
+        <h2>${L && L.on ? esc(L.show) : `Radio ${esc(CFG.city)}`}</h2>
+        <p>${L && L.on ? `Avec ${esc(displayName(userOf(L.by)))} · depuis ${fmtTime(L.since)}` : 'Aucune émission pour le moment.'}</p></section>
+      ${host ? `<section class="card"><div class="card-head"><h3>${icon('radio', 18)} Studio</h3></div>
+        ${L && L.on ? `<button class="btn btn-danger-ghost" data-action="radio-off">Terminer l'émission</button>` : `<form data-form="radio-on" class="row-form"><input name="show" required maxlength="60" placeholder="Nom de l'émission"><button class="btn btn-primary">Passer à l'antenne</button></form>`}
+        <form data-form="radio-flash" class="row-form" style="margin-top:12px"><input name="text" required maxlength="200" placeholder="Flash info : la circulation est bloquée sur le pont…"><button class="btn">Diffuser</button></form></section>` : ''}
+      <section class="card"><div class="card-head"><h3>Flashs info</h3></div>
+        ${!fl.loaded ? '<div class="spinner"></div>' : flashes.length ? `<ul class="history">${flashes.map(f => `<li><span class="delta pos">${icon('radio', 13)}</span><div><p>${esc(f.text)}</p><span>${fmtTime(f.ts)} · ${esc(displayName(userOf(f.by)))}</span></div></li>`).join('')}</ul>` : '<p class="empty">Aucun flash.</p>'}</section>`;
+  },
+};
+
+/* ---------- Actions ---------- */
+Object.assign(Inputs, { 'bank-client': el => { App.ui.bankClient = el.value; scheduleRender(); } });
+Object.assign(Actions, {
+  'radio-off': async () => { await DB.set('radioLive', { on: false }); },
+});
+Object.assign(Forms, {
+  'case-open': async f => {
+    if (!isProsecutor(App.me) && !isJudge(App.me)) throw new Error('Réservé au parquet et aux juges.');
+    const c = { accused: f.accused.value, charges: f.charges.value.trim(), avocat: f.avocat.value, juge: f.juge.value, procureur: App.key, date: f.date.value, status: 'open', by: App.key, ts: now() };
+    await DB.push('cases', c);
+    const who = displayName(userOf(c.accused));
+    await Promise.all([c.accused, c.avocat, c.juge].filter(Boolean).map(k => notify(k, 'Affaire au tribunal', `Le peuple contre ${who} : ${c.charges}.`, '#/tribunal')));
+    logAction(`Affaire ouverte contre ${who} : ${c.charges}.`);
+    f.reset(); toast('Affaire ouverte.', 'ok');
+  },
+  'case-note': async f => { await DB.push(`cases/${f.dataset.id}/notes`, { by: App.key, text: f.text.value.trim(), ts: now() }); f.text.value = ''; },
+  'case-judge': async f => {
+    const id = f.dataset.id, c = await DB.get('cases/' + id);
+    if (!c || c.status === 'judged') throw new Error('Affaire déjà jugée.');
+    const kind = f.kind.value, n = +f.amount.value || 0;
+    if (kind !== 'relaxe' && n <= 0) throw new Error(kind === 'amende' ? 'Indiquez le montant de l\'amende.' : 'Indiquez la durée en minutes.');
+    const v = { kind, amount: kind === 'amende' ? n : 0, minutes: kind === 'prison' ? n : 0, text: f.text.value.trim(), by: App.key, ts: now() };
+    await DB.update('cases/' + id, { status: 'judged', verdict: v, juge: c.juge || App.key });
+    if (kind === 'amende') await DB.push('casier/' + c.accused, { type: 'Amende', motif: 'Jugement : ' + c.charges, amount: n, by: App.key, ts: now() });
+    if (kind === 'prison') {
+      await DB.push('casier/' + c.accused, { type: 'Prison', motif: `${n} minutes — ${c.charges}`, amount: 0, by: App.key, ts: now() });
+      await DB.set(`users/${c.accused}/prisonUntil`, now() + n * 60000);
+    }
+    const label = VERDICTS[kind] + (kind === 'amende' ? ' de ' + money(n) : kind === 'prison' ? ` de ${n} minutes` : '');
+    await notify(c.accused, 'Verdict rendu', `${label}. ${v.text}`, '#/tribunal');
+    logAction(`Verdict contre ${displayName(userOf(c.accused))} : ${label}.`);
+    discord(`⚖️ **Verdict** — Le peuple contre ${displayName(userOf(c.accused))} : ${label}.`);
+    toast('Verdict rendu.', 'ok');
+  },
+  'bank-transfer': async f => {
+    const to = f.to.value, amount = Math.floor(+f.amount.value), label = f.label.value.trim() || 'Virement';
+    if (!to || amount <= 0) throw new Error('Destinataire et montant requis.');
+    await moveMoney(App.key, -amount, `Virement à ${displayName(userOf(to))} — ${label}`);
+    await moveMoney(to, amount, `Virement de ${displayName(App.me)} — ${label}`);
+    notify(to, 'Virement reçu', `${money(amount)} de ${displayName(App.me)} : ${label}.`, '#/banque');
+    f.reset(); toast(`${money(amount)} envoyés.`, 'ok');
+  },
+  'bank-teller': async (f, e) => {
+    if (!isBanker(App.me)) throw new Error('Réservé aux banquiers.');
+    const k = f.dataset.key, mode = (e.submitter && e.submitter.value) || 'credit', amount = Math.floor(+f.amount.value), label = f.label.value.trim();
+    const bal = await moveMoney(k, mode === 'credit' ? amount : -amount, `${mode === 'credit' ? 'Dépôt' : 'Retrait'} au guichet — ${label}`);
+    notify(k, mode === 'credit' ? 'Compte crédité' : 'Compte débité', `${money(amount)} — ${label}. Nouveau solde : ${money(bal)}.`, '#/banque');
+    logAction(`${mode === 'credit' ? 'Crédit' : 'Débit'} de ${money(amount)} pour ${displayName(userOf(k))} : ${label}.`);
+    f.amount.value = ''; f.label.value = '';
+    toast(`Nouveau solde : ${money(bal)}.`, 'ok');
+  },
+  'radio-on': async f => {
+    const show = f.show.value.trim();
+    await DB.set('radioLive', { on: true, show, by: App.key, since: now() });
+    discord(`🎙️ **En direct sur la radio** : ${show}, avec ${displayName(App.me)}.`);
+  },
+  'radio-flash': async f => {
+    const text = f.text.value.trim();
+    await DB.push('radio', { by: App.key, text, ts: now() });
+    discord(`📻 **Flash info** — ${text}`);
+    f.text.value = '';
+  },
+});

@@ -1067,3 +1067,20 @@ html.embed .public-top { padding-top: 40px; }
 html.embed .public-top .brand span { display: none; }
 html.embed .public-nav { gap: 6px; }
 .pwall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.32) 0%, rgba(0,0,0,.08) 55%, rgba(0,0,0,.22) 100%); pointer-events: none; }
+
+/* ---------- Tribunal, banque, radio ---------- */
+.case { display: grid; gap: 10px; }
+.case p { margin: 0; }
+.case .kv { margin: 0; }
+.verdict { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); display: grid; gap: 4px; }
+.verdict p { margin: 0; }
+.bank-card { border-radius: 22px; padding: 26px 26px 22px; margin-bottom: 16px; color: #fff; background: linear-gradient(135deg, #14532d 0%, #1f7a44 60%, #2e9d4f 100%); box-shadow: var(--shadow); display: grid; gap: 4px; }
+.bank-card .eyebrow { color: rgba(255,255,255,.75); }
+.bank-card strong { font-size: 40px; letter-spacing: -.03em; }
+.bank-card span { color: rgba(255,255,255,.8); font-size: 13px; }
+.onair { border-radius: 22px; padding: 26px; margin-bottom: 16px; color: #fff; background: linear-gradient(160deg, #263238, #11171a); display: grid; gap: 6px; justify-items: start; }
+.onair h2 { font-size: 28px; }
+.onair p { margin: 0; color: rgba(255,255,255,.75); }
+.onair-tag { padding: 4px 10px; border-radius: 6px; background: rgba(255,255,255,.14); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.onair.live .onair-tag { background: #ff3b30; animation: pulse 1.4s infinite; }
+.pradio .ic { color: #ff453a; }

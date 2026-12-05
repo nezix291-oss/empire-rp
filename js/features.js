@@ -121,7 +121,7 @@ Pages.profil = {
     const color = u.color || '#3a3a3c';
     const grades = Object.entries(u.grades || {}).filter(([f, g]) => g && FACTIONS[f] && (canSeeBranch(me, f) || self) && (!FACTIONS[f].secret || self || seesSecrets(me)));
     const roles = visibleRoles(u, me);
-    const canCasier = self || isPolice(me) || isStaff(me);
+    const canCasier = self || isPolice(me) || isStaff(me) || inBranch(me, 'justice');
     const canWarn = self || isStaff(me);
     const noteBranches = Object.keys(FACTIONS).filter(f => inBranch(u, f) && canManage(me, f) && (!self || isStaff(me)));
     const canNotes = isStaff(me) || noteBranches.length > 0;

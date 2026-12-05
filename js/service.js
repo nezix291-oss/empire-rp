@@ -4,8 +4,9 @@
  * Galerie, Journal de la ville, amendes à payer.
  * ========================================================================= */
 
-const SERVICE_BRANCHES = ['nypd', 'ems', 'gdc', 'gf', 'fear'];
-const CALL_TYPES = { police: { label: 'Police', branches: ['nypd', 'fear', 'gf'], c: '#1f4fff', icon: 'shield' }, ems: { label: 'Pompiers / EMS', branches: ['ems'], c: '#d63a3a', icon: 'siren' } };
+const SERVICE_BRANCHES = ['nypd', 'ems', 'gdc', 'gf', 'fear', 'taxi', 'livraison'];
+const CALL_TYPES = { police: { label: 'Police', branches: ['nypd', 'fear', 'gf'], c: '#1f4fff', icon: 'shield' }, ems: { label: 'Pompiers / EMS', branches: ['ems'], c: '#d63a3a', icon: 'siren' },
+  taxi: { label: 'Taxi', branches: ['taxi'], c: '#d4a017', icon: 'car', service: true }, livraison: { label: 'Livraison', branches: ['livraison'], c: '#6d4c41', icon: 'download', service: true } };
 const weekNo = (t = now()) => Math.floor((t - Date.UTC(1970, 0, 5)) / (7 * 86400000));
 const myServiceBranches = u => SERVICE_BRANCHES.filter(f => inBranch(u, f));
 const isServiceMember = u => !!u && (myServiceBranches(u).length > 0);
@@ -34,7 +35,7 @@ Pages.service = {
   title: () => 'Service',
   render: () => {
     const me = App.me, mine = myServiceBranches(me);
-    if (!mine.length && !isStaff(me)) return `<div class="card notice">${icon('lock')}<span>Le service est réservé aux métiers : NYPD, Pompiers/EMS, Garde du corps, Garde-frontières et F.E.A.R.</span></div>`;
+    if (!mine.length && !isStaff(me)) return `<div class="card notice">${icon('lock')}<span>Le service est réservé aux métiers : NYPD, Pompiers/EMS, Garde du corps, Garde-frontières, F.E.A.R, Taxi et Livraison.</span></div>`;
     const s = myService(), on = s && s.on;
     const branches = mine.length ? mine : SERVICE_BRANCHES;
     const callTypes = Object.entries(CALL_TYPES).filter(([, t]) => isStaff(me) || t.branches.some(f => mine.includes(f)));
@@ -88,13 +89,10 @@ Pages.urgences = {
   render: () => {
     const calls = sub('calls', { limit: 60 });
     const mine = Object.entries(calls.data || {}).map(([id, c]) => Object.assign({ id }, c)).filter(c => c.from === App.key).sort((a, b) => b.ts - a.ts).slice(0, 8);
-    const police = onDuty(CALL_TYPES.police.branches).length, ems = onDuty(CALL_TYPES.ems.branches).length;
-    return `<div class="page-head"><p class="eyebrow">Numéro d'urgence</p><h1>Urgences.</h1><p class="lead">Un problème en ville ? Les agents en service reçoivent ton appel tout de suite.</p></div>
+    
+    return `<div class="page-head"><p class="eyebrow">Numéro d'urgence</p><h1>Urgences.</h1><p class="lead">Police, secours, taxi ou livraison : les équipes en service reçoivent ton appel tout de suite.</p></div>
       <form class="card form-card" data-form="call">
-        <div class="call-pick">
-          <label class="choice"><input type="radio" name="type" value="police" required checked><span><strong>${icon('shield', 18)} Police</strong><small>${police} agent${police > 1 ? 's' : ''} en service</small></span></label>
-          <label class="choice"><input type="radio" name="type" value="ems"><span><strong>${icon('siren', 18)} Pompiers / EMS</strong><small>${ems} en service</small></span></label>
-        </div>
+        <div class="call-pick">${Object.entries(CALL_TYPES).map(([k, t], i) => { const n = onDuty(t.branches).length; return `<label class="choice"><input type="radio" name="type" value="${k}" ${i ? '' : 'required checked'}><span><strong>${icon(t.icon, 18)} ${esc(t.label)}</strong><small>${n} en service</small></span></label>`; }).join('')}</div>
         <div class="field"><label for="call-motif">Que se passe-t-il ?</label><input id="call-motif" name="motif" required maxlength="100" placeholder="Accident sur le pont, deux blessés"></div>
         <div class="field"><label for="call-lieu">Où ?</label><input id="call-lieu" name="lieu" maxlength="60" placeholder="Pont de Brooklyn"></div>
         <p class="form-error"></p>
@@ -218,7 +216,12 @@ Object.assign(Actions, {
   'shot-like': async el => { const p = `gallery/${el.dataset.id}/likes/${App.key}`; if (await DB.get(p)) await DB.remove(p); else await DB.set(p, true); },
   'shot-del': async el => { if (await confirmBox('Supprimer la photo', 'Elle disparaîtra de la galerie.', 'Supprimer', true)) DB.remove('gallery/' + el.dataset.id); },
   'news-del': async el => { if (await confirmBox('Supprimer l\'article', 'Il disparaîtra du journal.', 'Supprimer', true)) DB.remove('news/' + el.dataset.id); },
-  'fine-pay': async el => { await DB.set(`casier/${App.key}/${el.dataset.id}/paid`, now()); logAction(`${displayName(App.me)} a payé une amende.`); toast('Amende réglée.', 'ok'); },
+  'fine-pay': async el => {
+    const f = await DB.get(`casier/${App.key}/${el.dataset.id}`); if (!f || f.paid) return;
+    await moveMoney(App.key, -f.amount, `Amende : ${f.motif}`);
+    await DB.set(`casier/${App.key}/${el.dataset.id}/paid`, now());
+    logAction(`${displayName(App.me)} a payé une amende de ${f.amount} $.`); toast('Amende réglée depuis ton compte en banque.', 'ok');
+  },
 });
 Object.assign(Forms, {
   'call': async f => {
