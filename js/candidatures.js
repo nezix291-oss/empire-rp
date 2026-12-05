@@ -66,12 +66,21 @@ const APPLY_STATUS = { pending: ['En attente', 'pill-neutral'], accepted: ['Acce
 const applyBranches = () => Object.keys(APPLY_BRANCH).filter(f => FACTIONS[f]);
 /* Grades accessibles par candidature : du 2e groupe à l'avant-dernier (officiers → commandement), du plus bas au plus haut. */
 const APPLY_FROM = { nypd: 'Sergent', hl: 'Aspirant' };  // premier grade d'officier quand il n'est pas au début d'un groupe
-const APPLY_TO = { fear: 'Lieutenant-Colonel' };  // plus haut grade possible par candidature (sinon : sous le premier groupe)
+const APPLY_TO = { fear: 'Lieutenant-Colonel', nypd: 'Deputy Commissioner' };
+/* Grades à places limitées : une fois pleins, ils ne sont plus proposés par candidature. */
+const RANK_SEATS = { nypd: { 'Deputy Commissioner': 1, 'First Deputy Commissioner': 2, 'Chief Of Department': 2, 'Bureau Chief': 2 } };
+function seatsLeft(f, name) {
+  const max = (RANK_SEATS[f] || {})[name];
+  if (max == null) return Infinity;
+  const i = rankIndex(f, name);
+  return max - Object.values(App.users || {}).filter(u => u && rankIndex(f, (u.grades || {})[f]) === i).length;
+}  // plus haut grade possible par candidature (sinon : sous le premier groupe)
 function applyRanks(f) {
   const n = FACTIONS[f].groups.length;
   const low = APPLY_FROM[f] ? rankIndex(f, APPLY_FROM[f]) : null;
   const top = APPLY_TO[f] ? rankIndex(f, APPLY_TO[f]) : null;
   return rankList(f).filter(r => !r.alt && (top != null ? r.i >= top : r.g >= 1) && (low != null ? r.i <= low : r.g <= n - 2))
+    .filter(r => seatsLeft(f, r.n) > 0)
     .sort((a, b) => b.i - a.i).map(r => r.n);
 }
 function suggestGrade(f, pct) {
@@ -154,7 +163,7 @@ function reviewCard(a) {
       <div class="review-score ${pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low'}"><strong>${a.score}/${a.total}</strong><span>${pct} %</span></div></div>
     <dl class="kv">${APPLY_OPEN.map(([k, q]) => `<dt>${esc(q.replace(/ \(.*\)/, ''))}</dt><dd>${esc((a.open || {})[k] || '—')}</dd>`).join('')}</dl>
     ${a.status === 'pending' ? `<form data-form="apply-decide" data-id="${esc(a.id)}" class="row-form">
-        <select name="grade"><option value="" ${a.suggested ? '' : 'selected'}>Choisir un grade…</option>${F.groups.map((g, gi) => { const o = ranks.filter(r => r.g === gi); return o.length ? `<optgroup label="${esc(g.name)}">${o.map(r => `<option ${r.n === a.suggested ? 'selected' : ''}>${esc(r.n)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
+        <select name="grade"><option value="" ${a.suggested ? '' : 'selected'}>Choisir un grade…</option>${F.groups.map((g, gi) => { const o = ranks.filter(r => r.g === gi); return o.length ? `<optgroup label="${esc(g.name)}">${o.map(r => `<option value="${esc(r.n)}" ${r.n === a.suggested ? 'selected' : ''}>${esc(r.n)}${seatsLeft(a.faction, r.n) < Infinity ? ` (${seatsLeft(a.faction, r.n)} place${seatsLeft(a.faction, r.n) > 1 ? 's' : ''})` : ''}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
         <input name="reason" maxlength="200" placeholder="Motif (obligatoire en cas de refus)">
         <button class="btn btn-danger-ghost" name="mode" value="refuse">Refuser</button>
         <button class="btn btn-primary" name="mode" value="accept">${icon('check', 15)} Accepter</button>
@@ -215,7 +224,7 @@ Object.assign(Forms, {
     }
     const to = f.grade.value;
     if (!to) throw new Error('Choisissez le grade à attribuer.');
-    if (!applyRanks(a.faction).includes(to)) throw new Error('Ce grade ne peut pas être obtenu par candidature.');
+    if (!applyRanks(a.faction).includes(to)) throw new Error(seatsLeft(a.faction, to) <= 0 ? 'Plus de place disponible à ce grade.' : 'Ce grade ne peut pas être obtenu par candidature.');
     const ceiling = manageCeiling(App.me, a.faction);
     if (ceiling >= 0 && rankIndex(a.faction, to) <= ceiling) throw new Error('Vous ne pouvez attribuer qu\'un grade inférieur au vôtre.');
     const from = (u.grades || {})[a.faction] || '';
