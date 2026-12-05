@@ -140,6 +140,13 @@
         ".write": true,
         ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/(discord|discordapp)\\.com\\/api\\/webhooks\\//)"
       }
+    },
+    "applications": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['user', 'faction', 'status', 'ts'])"
+      }
     }
   }
 }

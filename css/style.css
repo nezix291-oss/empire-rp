@@ -877,3 +877,69 @@ input, select, textarea { font: inherit; color: var(--text); }
   .event { gap: 12px; }
   .event-date { width: 52px; height: 58px; }
 }
+
+/* =========================================================================
+ * Candidatures
+ * ========================================================================= */
+.apply-grid { margin-bottom: 8px; }
+.apply-card { display: grid; gap: 8px; align-content: start; justify-items: start; }
+.apply-card .between { width: 100%; }
+.apply-card p { margin: 0; }
+.review { display: grid; gap: 12px; }
+.review .kv { margin: 0; }
+.review-who { display: flex; align-items: center; gap: 12px; }
+.review-who h3 { font-size: 17px; }
+.review-score { display: grid; justify-items: center; padding: 8px 14px; border-radius: 14px; background: var(--surface-2); line-height: 1.1; }
+.review-score strong { font-size: 22px; }
+.review-score span { font-size: 12px; color: var(--text-2); }
+.review-score.good { background: var(--ok-soft); color: var(--ok); }
+.review-score.mid { background: var(--accent-soft); color: var(--accent); }
+.review-score.low { background: var(--danger-soft); color: var(--danger); }
+.review .row-form { margin: 0; }
+.review .row-form input[name=reason] { flex: 1; min-width: 180px; }
+
+/* =========================================================================
+ * Ambiance : bouton mode Noël / musique
+ * ========================================================================= */
+.amb-btn.on { color: var(--accent); background: var(--accent-soft); }
+.amb-season.on { color: #d63a3a; background: rgba(214, 58, 58, .12); }
+.immersive .amb-btn { color: rgba(255, 255, 255, .75); }
+.immersive .amb-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+/* =========================================================================
+ * Mode Noël
+ * ========================================================================= */
+.snow { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; display: none; }
+html.xmas .snow { display: block; }
+.snow i { position: absolute; top: -12px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: var(--o);
+  box-shadow: 0 0 4px rgba(255, 255, 255, .9); animation: snowfall var(--d) linear infinite; animation-delay: var(--dl); will-change: transform; }
+:root:not([data-theme="dark"]) .snow i { background: #c9dcef; box-shadow: 0 0 3px rgba(120, 160, 200, .6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .snow i { background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .9); } }
+.immersive ~ .snow i, html.xmas .immersive .snow i { background: #fff; }
+@keyframes snowfall { to { transform: translate(var(--x), 105vh); } }
+
+/* Guirlande lumineuse sous les barres du haut */
+html.xmas .topbar, html.xmas .public-top { position: sticky; }
+html.xmas .topbar::after, html.xmas .public-top::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 10px; pointer-events: none;
+  background:
+    radial-gradient(circle, #ff453a 0 3px, transparent 4px) 0 0 / 54px 10px repeat-x,
+    radial-gradient(circle, #30d158 0 3px, transparent 4px) 18px 0 / 54px 10px repeat-x,
+    radial-gradient(circle, #ffd60a 0 3px, transparent 4px) 36px 0 / 54px 10px repeat-x;
+  filter: drop-shadow(0 0 3px rgba(255, 214, 10, .6));
+  animation: garland 1.6s steps(2) infinite;
+}
+@keyframes garland { 50% { filter: drop-shadow(0 0 6px rgba(255, 69, 58, .8)) brightness(1.25); } }
+
+/* Lumières et neige sur la ville */
+html.xmas .night-sky .sky-w rect:nth-child(5n), html.xmas .hero-banner:not(.sky-day) .sky-w rect:nth-child(5n) { fill: #ff5a4e; }
+html.xmas .night-sky .sky-w rect:nth-child(7n), html.xmas .hero-banner:not(.sky-day) .sky-w rect:nth-child(7n) { fill: #4cd964; }
+html.xmas .night-sky .sky-w rect:nth-child(11n), html.xmas .hero-banner:not(.sky-day) .sky-w rect:nth-child(11n) { fill: #ffd60a; }
+html.xmas .city::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: linear-gradient(180deg, #f4f8fc, #dfe9f3); border-radius: 50% 50% 0 0 / 100% 100% 0 0; opacity: .95; }
+html.xmas .backdrop .city::after { opacity: .5; }
+html.xmas { --glow-1: rgba(214, 58, 58, .14); --glow-2: rgba(48, 209, 88, .12); --glow-3: rgba(255, 214, 10, .08); }
+html.xmas .logo path { fill: #ffd60a; }
+html.xmas .side-brand span::after { content: " · Joyeux Noël"; }
+html.xmas .hero-banner h1::after { content: " 🎄"; }
+
+@media (prefers-reduced-motion: reduce) { .snow { display: none !important; } }

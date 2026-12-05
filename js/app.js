@@ -111,6 +111,7 @@ function navItems() {
     { id: 'messages', label: 'Messages', icon: 'msg', c: '#30d158', badge: totalUnread() },
     { id: 'hierarchy', label: 'Hiérarchie', icon: 'layers', c: '#0a6fb5' },
     { id: 'promotions', label: 'Promotions', icon: 'trend', c: '#30b0c7' },
+    { id: 'candidatures', label: 'Candidatures', icon: 'file', c: '#5b6b7f', badge: pendingAppsForMe().length },
     { id: 'events', label: 'Événements', icon: 'calendar', c: '#d63a3a' },
     { id: 'permis', label: 'Permis', icon: 'car', c: '#ff453a' },
     { id: 'id', label: 'Carte d\'identité', icon: 'id', c: '#636366' },
@@ -145,6 +146,7 @@ function shell(r) {
         <div class="topbar-actions">
           ${DB.mode === 'local' ? '<span class="mode-pill" title="Les données restent dans ce navigateur">Mode local</span>' : ''}
           <button class="search-btn" data-action="open-search" title="Rechercher (Ctrl + K)">${icon('search', 15)}<span>Rechercher</span><kbd>Ctrl K</kbd></button>
+          ${ambianceButtons()}
           ${themeToggle()}
           <button class="icon-btn bell" data-action="open-notifs" title="Notifications">${icon('bell')}${unreadN ? `<em class="dot-badge">${unreadN > 9 ? '9+' : unreadN}</em>` : ''}</button>
         </div>
@@ -177,6 +179,7 @@ async function startSession(key) {
     scheduleRender();
   });
   on('config', v => { App.config = v || {}; scheduleRender(); });
+  on('applications', v => { App.applications = v || {}; scheduleRender(); }, { limit: 300 });
   on('presence', v => { App.presence = v || {}; scheduleRender(); });
   on('convMeta', v => { handleNewMessages(v || {}); App.convMeta = v || {}; scheduleRender(); });
   on('userConvs/' + key, v => { App.myConvs = v || {}; scheduleRender(); });

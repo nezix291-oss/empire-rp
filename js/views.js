@@ -15,6 +15,7 @@ function publicLayout(inner) {
     <header class="public-top">
       <a href="#/login" class="brand">${logo(28)}<span>${esc(CFG.serverName)}</span></a>
       <nav class="public-nav">
+        ${ambianceButtons()}
         ${themeToggle()}
         <a href="#/rules">Règlement</a>
         <a href="#/demande">Carte d'identité</a>
