@@ -90,3 +90,12 @@ python -m http.server 8000
 ```
 
 puis ouvrez <http://localhost:8000>.
+
+## Sécurité (connexions Firebase)
+
+- Chaque joueur a un vrai compte Firebase (adresse technique `pseudo@empire-rp.local`, jamais utilisée pour des mails).
+- `accounts/{pseudo}` donne l'adresse de connexion, `logins/{uid}` relie le compte Firebase au joueur.
+- Les règles de la base sont générées depuis les branches et grades de `js/data.js` :
+  après avoir ajouté ou renommé une branche, un grade ou un rôle, lancer
+  `node tools/build-rules.js` puis `firebase deploy --only database`.
+- Seul `isAdmin` donne les droits d'administration (coché automatiquement pour Fondateur, Co-Fondateur et admin).
