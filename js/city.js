@@ -14,6 +14,7 @@ const START_BALANCE = 2500;
 const isJustice = u => isStaff(u) || inBranch(u, 'justice');
 const isJudge = u => isStaff(u) || hasRole(u, 'Juge') || ['Président du tribunal', 'Juge'].includes((u.grades || {}).justice);
 const isProsecutor = u => isStaff(u) || hasRole(u, 'Procureur') || /Procureur/.test((u.grades || {}).justice || '');
+const BANK_MAX_OP = 1000000;
 const isBanker = u => isStaff(u) || inBranch(u, 'banque');
 /* Groupe de grade à la banque : 0 = Direction, 1 = Cadres, 2 = Personnel. */
 function bankGroup(u) {
@@ -123,7 +124,7 @@ function bankDesk(me, client, cAcc) {
   const reqLine = r => `${r.mode === 'credit' ? 'Crédit' : 'Prélèvement'} de <strong>${money(r.amount)}</strong> · ${esc(displayName(userOf(r.client)))}`;
   return `<section class="card"><div class="card-head"><h3>${icon('bank', 18)} Guichet</h3><span class="pill">${boss ? (dir ? 'Direction' : 'Cadre') : 'Validation par la direction'}</span></div>
       ${boss ? '' : `<p class="muted small">Chaque opération est envoyée à la direction de la banque, qui l'accepte ou la refuse. Seuls la direction et les cadres peuvent prélever de l'argent directement.</p>`}
-      <div class="field"><label for="bk-client">Client</label><select id="bk-client" data-input="bank-client"><option value="">Choisir un client…</option>${userOptions(client)}</select></div>
+      <div class="field"><label for="bk-client">Client</label><select id="bk-client" data-input="bank-client"><option value="">Choisir un client…</option>${userOptions(client, (u, k) => k !== App.key || isStaff(me))}</select></div>
       ${client ? `<p>Solde de ${esc(displayName(App.users[client]))} : <strong>${cAcc && cAcc.loaded ? money(cAcc.data && cAcc.data.balance != null ? cAcc.data.balance : START_BALANCE) : '…'}</strong></p>
       <form data-form="bank-teller" data-key="${esc(client)}" class="row-form">
         <input name="amount" type="number" min="1" required placeholder="Montant $">
@@ -142,6 +143,7 @@ async function decideBankReq(id, ok) {
   const r = await DB.get('bankReq/' + id);
   if (!r || r.status !== 'pending') throw new Error('Demande déjà traitée.');
   if (r.by === App.key && !isStaff(App.me)) throw new Error('Vous ne pouvez pas valider votre propre demande.');
+  if (r.client === App.key && !isStaff(App.me)) throw new Error('Vous ne pouvez pas valider une opération sur votre propre compte.');
   let bal = null;
   if (ok) bal = await moveMoney(r.client, r.mode === 'credit' ? r.amount : -r.amount, `${r.mode === 'credit' ? 'Dépôt' : 'Prélèvement'} au guichet — ${r.label}`);
   await DB.update('bankReq/' + id, { status: ok ? 'ok' : 'no', decidedBy: App.key, decidedTs: now() });
@@ -239,6 +241,8 @@ Object.assign(Forms, {
     if (!isBanker(App.me)) throw new Error('Réservé aux banquiers.');
     const k = f.dataset.key, mode = (e.submitter && e.submitter.value) || 'credit', amount = Math.floor(+f.amount.value), label = f.label.value.trim();
     if (!(amount > 0)) throw new Error('Montant invalide.');
+    if (k === App.key && !isStaff(App.me)) throw new Error("Impossible d'opérer sur votre propre compte : passez par un collègue.");
+    if (amount > BANK_MAX_OP && !isStaff(App.me)) throw new Error(`Montant maximum par opération : ${money(BANK_MAX_OP)}.`);
     if (!isBankBoss(App.me)) {
       await DB.push('bankReq', { client: k, mode, amount, label, by: App.key, status: 'pending', ts: now() });
       const dirs = bankDirectors().filter(d => d !== App.key);

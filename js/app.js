@@ -569,3 +569,20 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   if (saved) await startSession(saved);
   render();
 })();
+
+/* ---------- Mise à jour automatique ----------
+ * Les onglets restés ouverts sur une ancienne version se rechargent seuls
+ * (quand personne n'est en train d'écrire), pour appliquer les nouvelles règles. */
+const APP_VERSION = '2026-12-05-b';
+async function checkVersion() {
+  try {
+    const r = await fetch('version.json', { cache: 'no-store' });
+    const { v } = await r.json();
+    if (!v || v === APP_VERSION) return;
+    const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (typing && !document.hidden) return;
+    location.reload();
+  } catch (e) { /* hors ligne : on réessaiera */ }
+}
+setInterval(checkVersion, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
