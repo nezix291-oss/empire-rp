@@ -62,7 +62,14 @@ const FOUNDER = and(ADMIN, or([hasRole('Fondateur'), hasRole('Co-Fondateur')]));
 const rules = {
   '.write': `auth != null && ${MY('isAdmin')}.val() === true`,
   accounts: { '.read': true },
-  logins: { '$uid': { '.read': 'auth != null && auth.uid === $uid' } },
+  logins: { '$uid': {
+    '.read': 'auth != null && auth.uid === $uid',
+    /* Code H.L perso : le nouvel identifiant se rattache au compte s'il a été « réclamé » par la session H.L du joueur,
+       et le joueur peut supprimer l'ancien identifiant H.L de son propre compte (jamais son identifiant principal). */
+    '.write': `auth != null && (
+      (!data.exists() && auth.uid === $uid && newData.isString() && root.child('hlAccess/' + newData.val() + '/claim').val() === auth.uid)
+      || (!newData.exists() && data.val() === ${ME} && $uid !== auth.uid && root.child('hlAccess/' + data.val() + '/uid').val() === $uid))`,
+  } },
   users: Object.assign({ '.read': AUTH }, users),
   presence: { '.read': AUTH, '$k': ownerOnly },
   service: { '.read': AUTH, '$k': ownerOnly },
@@ -93,7 +100,12 @@ rules.liaison = {
   p: { '$a': { '$b': msgRule(and('$a < $b', or([HC_OF('$a'), HC_OF('$b')]))) } },
 };
 
-rules.hlAccess = {};  // codes d'accès H.L : admins seulement
+rules.hlAccess = { '$k': {  // codes d'accès H.L : gérés par les admins ; le joueur lit le sien et peut passer à un code perso
+  '.read': and(AUTH, OWNER('$k')),
+  claim: { '.write': and(AUTH, OWNER('$k'), "(!newData.exists() || newData.val().length < 64)") },
+  uid: { '.write': and(AUTH, OWNER('$k'), "newData.val() === auth.uid", "data.parent().child('claim').val() === auth.uid") },
+  temp: { '.write': and(AUTH, OWNER('$k'), '!newData.exists()') },
+} };
 rules.adminNotes = {};  // notes admin sur les joueurs : admins seulement (lecture ajoutée ci-dessous, écriture par la règle racine)
 /* Plus de lecture globale : les admins lisent chaque rubrique (sauf le coffre). */
 Object.keys(rules).forEach(n => {

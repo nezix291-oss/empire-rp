@@ -6,7 +6,8 @@
     },
     "logins": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (\n      (!data.exists() && auth.uid === $uid && newData.isString() && root.child('hlAccess/' + newData.val() + '/claim').val() === auth.uid)\n      || (!newData.exists() && data.val() === root.child('logins/' + auth.uid).val() && $uid !== auth.uid && root.child('hlAccess/' + data.val() + '/uid').val() === $uid))"
       },
       ".read": "(auth != null && root.child('users/' + root.child('logins/' + auth.uid).val() + '/isAdmin').val() === true)"
     },
@@ -486,6 +487,18 @@
       ".read": "(auth != null && root.child('users/' + root.child('logins/' + auth.uid).val() + '/isAdmin').val() === true)"
     },
     "hlAccess": {
+      "$k": {
+        ".read": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val()",
+        "claim": {
+          ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val() && (!newData.exists() || newData.val().length < 64)"
+        },
+        "uid": {
+          ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val() && newData.val() === auth.uid && data.parent().child('claim').val() === auth.uid"
+        },
+        "temp": {
+          ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val() && !newData.exists()"
+        }
+      },
       ".read": "(auth != null && root.child('users/' + root.child('logins/' + auth.uid).val() + '/isAdmin').val() === true)"
     },
     "adminNotes": {

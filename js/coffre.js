@@ -121,6 +121,7 @@ Pages.coffre = {
         <input class="search-input" data-input="vault-search" value="${esc(App.ui.vaultSearch || '')}" placeholder="Rechercher un joueur…">
         <select class="search-input acct-filter" data-input="vault-filter">${F.map(([v, l]) => `<option value="${v}" ${filter === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <span class="muted small">${keys.length} compte${keys.length > 1 ? 's' : ''}</span>
+        <button class="btn btn-sm" data-action="hl-codes-all">${icon('key', 14)} Codes H.L pour tous</button>
       </div>
       ${!vault.loaded || !notes.loaded ? '<div class="spinner"></div>' : keys.length ? `<div class="acct-grid">${keys.map(card).join('')}</div>` : '<div class="card"><p class="empty">Aucun compte.</p></div>'}`;
   },

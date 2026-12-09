@@ -52,13 +52,22 @@
   .row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 12px; color: #8b8b8b; }
   .row label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
   .row input { accent-color: var(--red); }
-  #go { height: 40px; padding: 0 22px; border: 1px solid var(--red); background: var(--red); color: #000; font: 700 13px var(--mono); letter-spacing: .3em; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
-  #go:hover { background: #000; color: var(--red); box-shadow: 0 0 22px rgba(255,42,42,.5); }
-  #msg { margin-top: 18px; min-height: 22px; font-size: 14px; letter-spacing: .12em; }
-  #msg.err { color: var(--red); } #msg.ok { color: var(--ok); }
+  #go, .go2 { height: 40px; padding: 0 22px; border: 1px solid var(--red); background: var(--red); color: #000; font: 700 13px var(--mono); letter-spacing: .3em; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+  #go:hover, .go2:hover { background: #000; color: var(--red); box-shadow: 0 0 22px rgba(255,42,42,.5); }
+  #msg, #msg2 { margin-top: 18px; min-height: 22px; font-size: 14px; letter-spacing: .12em; }
+  #msg.err, #msg2.err { color: var(--red); } #msg.ok { color: var(--ok); }
   .shake { animation: shake .45s; }
   @keyframes shake { 20%,60% { transform: translateX(-10px) } 40%,80% { transform: translateX(10px) } }
 
+  #perso { margin: 30px auto 0; width: min(520px, 88vw); display: none; }
+  #perso.on { display: block; animation: rise .5s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) } }
+  #perso p { margin: -4px 0 16px; font-size: 12px; color: #8b8b8b; letter-spacing: .05em; line-height: 1.6; }
+  #perso .field + .field { margin-top: 12px; }
+  #perso input { width: 100%; height: 50px; background: transparent; border: 0; outline: 0; color: #fff; font: 600 20px var(--mono); letter-spacing: .14em; text-align: center; text-transform: uppercase; caret-color: var(--red); }
+  #perso input::placeholder { color: #4a1a1a; font-size: 15px; letter-spacing: .2em; }
+  .link { background: none; border: 0; color: #8b8b8b; font: 12px var(--mono); letter-spacing: .12em; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+  .link:hover { color: #fff; }
   #scan { display: none; margin: 34px auto 0; width: 120px; height: 120px; position: relative; }
   #scan.on { display: block; }
   #scan svg { width: 100%; height: 100%; animation: spin 1.2s linear infinite; }
@@ -97,9 +106,17 @@
   <div class="barlbl" id="barlbl"></div>
   <div id="gate">
     <div class="lbl">CODE D'ACCÈS</div>
-    <div class="field"><input id="code" maxlength="17" placeholder="HL-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><input id="code" maxlength="24" placeholder="TON CODE D'ACCÈS" autocomplete="off" spellcheck="false"></div>
     <div class="row"><label><input type="checkbox" id="remember" checked> Se souvenir de ce PC</label><button id="go">ENTRER ▸</button></div>
     <div id="msg"></div>
+  </div>
+  <div id="perso">
+    <div class="lbl">CHOISIS TON CODE PERSO</div>
+    <p>Remplace le code reçu par le tien : 6 caractères minimum, lettres et chiffres.<br>C'est lui que tu taperas ensuite pour entrer.</p>
+    <div class="field"><input id="np1" type="password" maxlength="24" placeholder="NOUVEAU CODE" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><input id="np2" type="password" maxlength="24" placeholder="CONFIRME LE CODE" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><button class="link" id="keep">Garder le code reçu</button><button id="save" class="go2">VALIDER ▸</button></div>
+    <div id="msg2"></div>
   </div>
   <div id="scan"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="#2a0000" stroke-width="3"/><circle cx="60" cy="60" r="54" fill="none" stroke="#ff2a2a" stroke-width="3" stroke-dasharray="90 250" stroke-linecap="round"/><circle cx="60" cy="60" r="42" fill="none" stroke="#ff2a2a" stroke-opacity=".35" stroke-width="1" stroke-dasharray="4 6"/></svg><b>ANALYSE</b></div>
 </div></div>
@@ -112,7 +129,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const GL = 'アイウエオカキクケコサシスセソ01HLX#$%&@<>/\\|=+'.split('');
 const API = window.hl || { /* aperçu hors appli */
   saved: async () => false, forget: async () => true, open: async () => {},
-  login: async c => { await wait(1400); return c.replace(/[^A-Z0-9]/gi, '').length >= 14 ? { ok: true, name: 'Test', url: '' } : { ok: false, err: 'Code invalide ou révoqué.' }; },
+  login: async c => { await wait(1400); return c.replace(/[^A-Z0-9]/gi, '').length >= 14 ? { ok: true, name: 'Test', choose: c.startsWith('HL') } : c.length >= 6 ? { ok: true, name: 'Test', url: '' } : { ok: false, err: 'Code invalide ou révoqué.' }; },
+  setCode: async c => { await wait(900); return c.length >= 6 ? { ok: true, name: 'Test', url: '' } : { ok: false, err: 'Au moins 6 caractères (lettres ou chiffres).' }; },
+  keep: async () => ({ ok: true, name: 'Test', url: '' }),
   loginSaved: async () => ({ ok: false, err: '' }),
 };
 
@@ -177,8 +196,16 @@ async function exitTo(url) {
 
 async function enter(res) {
   $('scan').classList.remove('on');
+  if (res.ok && res.choose) {
+    $('gate').classList.remove('on'); $('msg').textContent = '';
+    await log('Code reçu accepté', 'OK');
+    big('ok', 'ACCÈS AUTORISÉ', `BIENVENUE, ${res.name.toUpperCase()}`);
+    await wait(1500); $('big').className = '';
+    $('perso').classList.add('on'); $('np1').focus();
+    return;
+  }
   if (res.ok) {
-    speed = 3; $('gate').classList.remove('on'); $('msg').textContent = '';
+    speed = 3; $('perso').classList.remove('on'); $('gate').classList.remove('on'); $('msg').textContent = '';
     await log('Empreinte reconnue', 'OK');
     big('ok', 'ACCÈS AUTORISÉ', `BIENVENUE, ${res.name.toUpperCase()}`);
     await wait(1700); await exitTo(res.url);
@@ -203,13 +230,33 @@ async function submit() {
 /* Mise en forme du code pendant la saisie : HL-XXXX-XXXX-XXXX */
 $('code').addEventListener('input', e => {
   let v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (v.startsWith('HL')) v = v.slice(2);
-  v = v.slice(0, 12);
-  e.target.value = v ? 'HL-' + v.match(/.{1,4}/g).join('-') : '';
+  /* Code reçu (HL + 12 caractères) mis en forme HL-XXXX-XXXX-XXXX ; un code perso reste tel quel. */
+  if (v.startsWith('HL') && v.length > 2 && v.length <= 14) v = 'HL-' + v.slice(2).match(/.{1,4}/g).join('-');
+  e.target.value = v;
   $('msg').textContent = '';
 });
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
 $('go').addEventListener('click', submit);
+async function persoDone(res) {
+  if (res.ok) { $('perso').classList.remove('on'); await log('Code perso enregistré', 'OK'); return enter(res); }
+  const m = $('msg2'); m.className = 'err'; m.textContent = '[X] ' + res.err;
+  const g = $('perso'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
+}
+async function savePerso() {
+  const a = $('np1').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), b = $('np2').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('msg2').textContent = '';
+  if (a.length < 6) return persoDone({ ok: false, err: 'Au moins 6 caractères (lettres ou chiffres).' });
+  if (a !== b) return persoDone({ ok: false, err: 'Les deux codes ne correspondent pas.' });
+  $('perso').classList.remove('on'); $('scan').classList.add('on'); log('Chiffrement du code perso', '...', 'rd', 6);
+  const [res] = await Promise.all([API.setCode(a), wait(1300)]);
+  $('scan').classList.remove('on');
+  if (!res.ok) $('perso').classList.add('on');
+  persoDone(res);
+}
+$('save').addEventListener('click', savePerso);
+$('np2').addEventListener('keydown', e => { if (e.key === 'Enter') savePerso(); });
+$('np1').addEventListener('keydown', e => { if (e.key === 'Enter') $('np2').focus(); });
+$('keep').addEventListener('click', async () => { $('perso').classList.remove('on'); $('scan').classList.add('on'); const res = await API.keep(); $('scan').classList.remove('on'); if (!res.ok) $('perso').classList.add('on'); persoDone(res); });
 
 (async function boot() {
   const lock = new URLSearchParams(location.search).has('lock');

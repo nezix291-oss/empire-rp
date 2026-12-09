@@ -72,23 +72,45 @@ function hlRow(k) {
   if (!isHLMember(u) && !u.isAdmin) return '';
   const a = (sub('hlAccess').data || {})[k];
   return `<div class="acct-row"><span class="acct-lbl">Code H.L</span><span class="acct-val">
-    ${a ? `<span class="muted small">Actif · ${fmtDate(a.ts)}</span>` : '<span class="muted small">Aucun</span>'}
+    ${a ? `<span class="muted small">${a.temp ? 'Reçu' : 'Perso'} · ${fmtDate(a.ts)}</span>` : '<span class="muted small">Aucun</span>'}
     <button class="link-btn" data-action="hl-code" data-key="${esc(k)}">${icon('key', 13)} ${a ? 'Nouveau' : 'Créer'}</button>
     ${a ? `<button class="link-btn" data-action="hl-revoke" data-key="${esc(k)}">${icon('x', 13)} Révoquer</button>` : ''}</span></div>`;
+}
+const HL_MSG = code => `Ton code d'accès H.L : ${code}\n\nInstalle l'appli « Empire RP - H.L » et entre ce code : c'est tout ce qu'il faut pour te connecter. Dès ta première connexion, tu pourras le remplacer par un code perso.\n\nNe le partage avec personne.`;
+/* Crée (ou remplace) le code d'un joueur et le lui envoie en message privé. Retourne le code. */
+async function hlIssue(k) {
+  const old = await DB.get('hlAccess/' + k).catch(() => null);
+  const code = hlNewCode();
+  const uid = await DB.impl.createLogin(hlEmail(code), hlNorm(code));
+  const upd = { ['logins/' + uid]: k, ['hlAccess/' + k]: { uid, by: App.key, ts: now(), temp: true } };
+  if (old && old.uid) upd['logins/' + old.uid] = null;
+  await DB.update('', upd);
+  if (k !== App.key) await sendMessage(dmId(App.key, k), HL_MSG(code));
+  return code;
 }
 Object.assign(Actions, {
   'hl-code': async el => {
     if (!isStaff(App.me) || !DB.secure) return toast('Mode admin requis (site en ligne).', 'err');
     const k = el.dataset.key, old = await DB.get('hlAccess/' + k).catch(() => null);
-    if (old && !await confirmBox('Nouveau code H.L', "L'ancien code ne marchera plus. Continuer ?", 'Créer le code')) return;
-    const code = hlNewCode();
-    const uid = await DB.impl.createLogin(hlEmail(code), hlNorm(code));
-    const upd = { ['logins/' + uid]: k, ['hlAccess/' + k]: { uid, by: App.key, ts: now() } };
-    if (old && old.uid) upd['logins/' + old.uid] = null;
-    await DB.update('', upd);
+    if (old && !await confirmBox('Nouveau code H.L', "L'ancien code ne marchera plus. Le nouveau sera envoyé au joueur en message privé.", 'Créer le code')) return;
+    const code = await hlIssue(k);
     openModal(`<div class="folder-head"><h3>Code d'accès H.L</h3><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('x')}</button></div>
-      <p class="muted" style="margin:0 0 12px">Pour <strong>${esc(displayName(App.users[k]))}</strong>. Donne-lui ce code : c'est tout ce qu'il tape dans l'appli Empire RP · H.L. Il ne sera plus affiché.</p>
+      <p class="muted" style="margin:0 0 12px">Pour <strong>${esc(displayName(App.users[k]))}</strong>. ${k === App.key ? 'Note-le : il ne sera plus affiché.' : 'Il lui a été envoyé en message privé.'}</p>
       <div class="hl-code-box"><span>${code}</span><button class="btn btn-sm" data-action="copy" data-text="${code}">${icon('copy', 14)} Copier</button></div>`);
+  },
+  'hl-codes-all': async () => {
+    if (!isStaff(App.me) || !DB.secure) return toast('Mode admin requis (site en ligne).', 'err');
+    const access = await DB.get('hlAccess').catch(() => null) || {};
+    const keys = Object.keys(App.users).filter(k => isHLMember(App.users[k]) && !access[k] && !App.users[k].banned);
+    if (!keys.length) return toast('Tous les Hors-la-loi ont déjà un code.', 'ok');
+    if (!await confirmBox('Codes H.L', `Créer un code d'accès pour ${keys.length} membre${keys.length > 1 ? 's' : ''} Hors-la-loi et l'envoyer à chacun en message privé ?`, 'Créer et envoyer')) return;
+    let ok = 0, mine = null; const fails = [];
+    for (const k of keys) {
+      try { const c = await hlIssue(k); ok++; if (k === App.key) mine = c; } catch (e) { console.error(e); fails.push(displayName(App.users[k])); }
+    }
+    toast(`${ok} code${ok > 1 ? 's' : ''} créé${ok > 1 ? 's' : ''} et envoyé${ok > 1 ? 's' : ''}.${fails.length ? ' Échec : ' + fails.join(', ') : ''}`, fails.length ? 'err' : 'ok');
+    if (mine) openModal(`<div class="folder-head"><h3>Ton code H.L</h3><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('x')}</button></div>
+      <p class="muted" style="margin:0 0 12px">Note-le : il ne sera plus affiché.</p><div class="hl-code-box"><span>${mine}</span><button class="btn btn-sm" data-action="copy" data-text="${mine}">${icon('copy', 14)} Copier</button></div>`);
   },
   'hl-revoke': async el => {
     if (!isStaff(App.me)) return;

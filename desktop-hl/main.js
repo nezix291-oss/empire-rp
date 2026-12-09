@@ -46,7 +46,16 @@ async function login(code, remember) {
   if (u.banned) return { ok: false, err: 'Compte suspendu par le staff.' };
   if (!(u.roles || []).some(r => HL_ROLES.includes(r)) && !u.isAdmin) return { ok: false, err: "Tu ne fais pas partie de l'organisation H.L." };
 
-  /* Code à usage unique pour ouvrir le panel connecté (le code d'accès n'apparaît jamais dans l'adresse). */
+  const name = `${u.prenom || ''} ${u.nom || ''}`.trim() || key;
+  const sess = { key, n, email, tok, name, remember };
+  const acc = await getJSON(`${DBURL}/hlAccess/${encodeURIComponent(key)}.json${auth}`).catch(() => null);
+  if (acc && acc.temp) { pending = sess; return { ok: true, name, choose: true }; }
+  return finish(sess);
+}
+
+/* Code à usage unique pour ouvrir le panel connecté (le code d'accès n'apparaît jamais dans l'adresse). */
+async function finish({ key, n, email, tok, name, remember }) {
+  const auth = '?auth=' + tok.idToken;
   const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   const once = Array.from(crypto.randomBytes(32), b => abc[b % 62]).join('');
   const pb = Buffer.from(n, 'utf8'), len = Math.max(64, pb.length);
@@ -57,8 +66,46 @@ async function login(code, remember) {
     body: JSON.stringify({ uid: tok.localId, k: key, e: email, p: cip.toString('base64'), ts: { '.sv': 'timestamp' } }),
   });
   if (remember && safeStorage.isEncryptionAvailable()) { try { fs.writeFileSync(SAVE(), safeStorage.encryptString(n)); } catch (e) { /* */ } }
-  const name = `${u.prenom || ''} ${u.nom || ''}`.trim() || key;
   return { ok: true, name, url: `${SITE}#/hl/${once}.${pad.toString('base64url')}/panel` };
+}
+
+/* Remplace le code reçu par un code perso : nouvel identifiant rattaché au compte, l'ancien est supprimé. */
+async function setCode(code) {
+  const p = pending; if (!p) return { ok: false, err: 'Session expirée : reconnecte-toi.' };
+  const nn = norm(code);
+  if (nn.length < 6) return { ok: false, err: 'Au moins 6 caractères (lettres ou chiffres).' };
+  if (nn === p.n) return { ok: false, err: "C'est le même code que celui reçu." };
+  const email = emailOf(nn);
+  let nt;
+  try {
+    nt = await getJSON(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: nn, returnSecureToken: true }),
+    });
+  } catch (e) {
+    if (/EMAIL_EXISTS/.test(e.message)) return { ok: false, err: 'Ce code est déjà pris : choisis-en un autre.' };
+    return { ok: false, err: 'Impossible de créer ce code pour le moment.' };
+  }
+  const k = encodeURIComponent(p.key), A = '?auth=' + p.tok.idToken, N = '?auth=' + nt.idToken;
+  const put = (url, v) => getJSON(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
+  try {
+    await put(`${DBURL}/hlAccess/${k}/claim.json${A}`, nt.localId);
+    await put(`${DBURL}/logins/${nt.localId}.json${N}`, p.key);
+    await getJSON(`${DBURL}/.json${N}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      [`hlAccess/${p.key}/uid`]: nt.localId, [`hlAccess/${p.key}/temp`]: null, [`hlAccess/${p.key}/claim`]: null, [`logins/${p.tok.localId}`]: null,
+    }) });
+  } catch (e) {
+    getJSON(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${API}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: nt.idToken }) }).catch(() => {});
+    return { ok: false, err: "Impossible d'enregistrer ce code pour le moment." };
+  }
+  getJSON(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${API}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: p.tok.idToken }) }).catch(() => {});
+  pending = null;
+  return finish({ key: p.key, n: nn, email, tok: nt, name: p.name, remember: p.remember });
+}
+async function keepCode() {
+  const p = pending; if (!p) return { ok: false, err: 'Session expirée : reconnecte-toi.' };
+  await getJSON(`${DBURL}/hlAccess/${encodeURIComponent(p.key)}.json?auth=${p.tok.idToken}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ temp: null }) }).catch(() => {});
+  pending = null;
+  return finish(p);
 }
 
 function savedCode() {
@@ -67,11 +114,14 @@ function savedCode() {
 }
 
 let win = null;
+let pending = null;  // session H.L en attente du choix d'un code perso
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.setAppUserModelId('app.empirerp.hl');
 
 ipcMain.handle('hl-login', (e, code, remember) => login(code, remember).catch(() => ({ ok: false, err: 'Serveur injoignable.' })));
+ipcMain.handle('hl-setcode', (e, code) => setCode(code).catch(() => ({ ok: false, err: 'Serveur injoignable.' })));
+ipcMain.handle('hl-keep', () => keepCode().catch(() => ({ ok: false, err: 'Serveur injoignable.' })));
 ipcMain.handle('hl-saved', () => !!savedCode());
 ipcMain.handle('hl-login-saved', () => { const c = savedCode(); return c ? login(c, true).catch(() => ({ ok: false, err: 'Serveur injoignable.' })) : { ok: false, err: '' }; });
 ipcMain.handle('hl-forget', () => { try { fs.unlinkSync(SAVE()); } catch (e) { /* */ } return true; });
