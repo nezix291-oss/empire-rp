@@ -85,57 +85,77 @@ function springboard() {
   const apps = phoneApps();
   const dockIds = ['messages', isServiceMember(App.me) ? 'service' : 'urgences', 'id', 'settings'];
   const dock = dockIds.map(id => apps.find(a => a.id === id)).filter(Boolean);
-
+  const favs = phoneFavs(apps, dockIds);
   const d = new Date();
   const notif = Object.values(App.notifs || {}).filter(n => !n.read).sort((a, b) => b.ts - a.ts)[0];
   const svc = myService();
+  const L = sub('radioLive').data;
   return `<div class="pboard">
     <div class="pwall">${gameScene()}</div>
-    ${notif ? `<a class="pbanner" ${notif.link ? `href="${esc(notif.link)}"` : 'href="#/home" data-action="open-notifs"'}>${icon('bell', 18)}<span><strong>${esc(notif.title)}</strong><small>${esc(notif.text)}</small></span></a>` : ''}
     <div class="pclock">
-      <span class="pdate">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(CFG.city)}</span>
+      <span class="pdate">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
       <strong>${fmtTime(now())}</strong>
-      <span class="pdate">${esc(rpWeather())}${svc && svc.on ? ' · en service' : ''}</span>
+      <span class="pdate pweather">${esc(CFG.city)} · ${esc(rpWeather())}${svc && svc.on ? ' · <b>en service</b>' : ''}</span>
     </div>
-    ${(() => { const L = sub('radioLive').data; return L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''; })()}
+    ${notif ? `<a class="pbanner" ${notif.link ? `href="${esc(notif.link)}"` : 'href="#/home" data-action="open-notifs"'}>${icon('bell', 18)}<span><strong>${esc(notif.title)}</strong><small>${esc(notif.text)}</small></span></a>` : ''}
+    ${L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''}
     ${!EMBED && !isStandalone() ? `<div class="pinstall">${icon('download', 16)}<span>Ajoute ${esc(CFG.serverName)} à ton écran d'accueil : menu du navigateur → « Ajouter à l'écran d'accueil ».</span></div>` : ''}
-    ${phoneWidgets()}
-    <div class="pgrid">${phoneFavs(apps, dockIds).join('')}${phoneTiles(dockIds).join('')}</div>
+    <div class="phero">${walletWidget()}<div class="pfavs">${favs.join('')}</div></div>
+    ${todayWidget()}
+    <div class="pgrid">${phoneFolders(dockIds).map(folderTile).join('')}</div>
     <div class="pdock">${dock.map(a => appIcon(a, true)).join('')}</div>
   </div>`;
 }
-/* Écran d'accueil : une rubrique à plusieurs applis devient un dossier. */
-function phoneTiles(dockIds) {
-  return navGroups().filter(g => !['home', 'settings'].includes(g.id)).map(g => {
-    const items = g.items.map(n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon }));
-    const rest = items.filter(n => !dockIds.includes(n.id));
-    if (!rest.length) return '';
-    if (rest.length === 1) return appIcon(rest[0]);
-    return `<button class="papp-ic pfolder-btn" data-action="open-folder" data-g="${g.id}" aria-label="Dossier ${esc(g.label)}">
-      <span class="pfolder">${rest.slice(0, 9).map(n => `<i style="--c:${n.c}"></i>`).join('')}</span>
-      <span class="papp-lbl">${esc(g.label)}</span>${g.badge ? `<em class="badge">${g.badge > 99 ? '99+' : g.badge}</em>` : ''}</button>`;
+const asApp = n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon });
+/* Dossiers de l'écran d'accueil : une rubrique = un dossier ; État-major et Admin sont réunis dans « Gestion ». */
+function phoneFolders(dockIds = []) {
+  const out = [], gestion = { id: 'gestion', label: 'Gestion', items: [], badge: 0 };
+  navGroups().filter(g => !['home', 'settings', 'messages'].includes(g.id)).forEach(g => {
+    const items = g.items.map(asApp).filter(n => !dockIds.includes(n.id));
+    if (!items.length) return;
+    if (['commandement', 'admin'].includes(g.id)) { gestion.items.push(...items); gestion.badge += g.badge || 0; return; }
+    out.push({ id: g.id, label: g.label, items, badge: g.badge || 0 });
   });
+  if (gestion.items.length) out.push(gestion);
+  return out;
 }
-/* Applis favorites posées directement sur l'écran, en plus des dossiers. */
-const PHONE_FAVS = ['banque', 'urgences', 'events', 'hierarchy', 'radio', 'classement', 'news', 'rules'];
+function folderTile(f) {
+  if (f.items.length === 1) return appIcon(f.items[0]);
+  return `<button class="papp-ic pfolder-btn" data-action="open-folder" data-g="${f.id}" aria-label="Dossier ${esc(f.label)}">
+    <span class="pfolder">${f.items.slice(0, 4).map(n => `<i style="--c:${n.c}">${icon(n.icon, 10)}</i>`).join('')}</span>
+    <span class="papp-lbl">${esc(f.label)}</span>${f.badge ? `<em class="badge">${f.badge > 99 ? '99+' : f.badge}</em>` : ''}</button>`;
+}
+/* Applis favorites posées à côté du widget. */
+const PHONE_FAVS = ['urgences', 'events', 'hierarchy', 'radio', 'classement', 'news', 'rules'];
 function phoneFavs(apps, dockIds) {
   return PHONE_FAVS.filter(id => !dockIds.includes(id)).map(id => apps.find(a => a.id === id)).filter(Boolean).slice(0, 4).map(a => appIcon(a));
 }
-function phoneWidgets() {
+/* Widget carré : solde et points de permis. */
+function walletWidget() {
+  const q = quickInfo(), pct = Math.max(0, Math.min(1, q.pts / MAX_POINTS));
+  const C = 2 * Math.PI * 15;
+  return `<a class="pwidget pwallet" href="#/banque">
+    <span class="pw-lbl">${icon('bank', 14)} Solde</span>
+    <strong class="pw-money">${q.bal == null ? '…' : money(q.bal)}</strong>
+    <span class="pw-lic"><svg viewBox="0 0 36 36" width="34" height="34"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${q.pts > 6 ? '#30d158' : q.pts > 2 ? '#ffd60a' : '#ff453a'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 18 18)"/></svg>
+      <span><span><b>${q.pts}</b> / ${MAX_POINTS}</span><small>points permis</small></span></span>
+  </a>`;
+}
+/* Widget large « Aujourd'hui » : joueurs en ligne et prochain événement. */
+function todayWidget() {
   const q = quickInfo();
-  return `<div class="pwidgets">
-    <a class="pwidget" href="#/banque"><span>${icon('bank', 15)} Banque</span><strong>${q.bal == null ? '…' : money(q.bal)}</strong></a>
-    <a class="pwidget" href="#/permis"><span>${icon('car', 15)} Permis</span><strong>${q.pts}<small> / ${MAX_POINTS} pts</small></strong></a>
-    <a class="pwidget pwide" href="#/messages"><span><i class="presence on"></i> En ligne · ${q.online.length}</span>${q.online.length ? avatarStack(q.online, 7) : '<small>Personne pour le moment</small>'}</a>
-    <a class="pwidget pwide" href="#/events"><span>${icon('calendar', 15)} Prochain événement</span>${q.ev ? `<strong class="pw-ev">${esc(q.ev.title)}</strong><small>${esc(evWhen(q.ev))}${q.ev.place ? ' · ' + esc(q.ev.place) : ''}</small>` : "<small>Rien de prévu pour l'instant</small>"}</a>
+  return `<div class="pwidget ptoday">
+    <a href="#/messages" class="pt-half"><span class="pw-lbl"><i class="presence on"></i> En ligne</span>
+      ${q.online.length ? `<span class="pt-row"><b>${q.online.length}</b>${avatarStack(q.online, 4)}</span>` : '<small>Personne pour le moment</small>'}</a>
+    <a href="#/events" class="pt-half"><span class="pw-lbl">${icon('calendar', 13)} À venir</span>
+      ${q.ev ? `<b class="pt-ev">${esc(q.ev.title)}</b><small>${esc(evWhen(q.ev))}</small>` : '<small>Rien de prévu</small>'}</a>
   </div>`;
 }
 Object.assign(Actions, {
   'open-folder': el => {
-    const g = navGroups().find(x => x.id === el.dataset.g); if (!g) return;
-    const items = g.items.map(n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon }));
-    const m = openModal(`<div class="folder-head"><h3>${esc(g.label)}</h3><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('x')}</button></div>
-      <div class="folder-grid">${items.map(a => appIcon(a)).join('')}</div>`);
+    const f = phoneFolders().find(x => x.id === el.dataset.g); if (!f) return;
+    const m = openModal(`<div class="folder-head"><h3>${esc(f.label)}</h3><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('x')}</button></div>
+      <div class="folder-grid">${f.items.map(a => appIcon(a)).join('')}</div>`);
     m.classList.add('folder-modal');
   },
 });
