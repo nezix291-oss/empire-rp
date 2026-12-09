@@ -39,7 +39,7 @@ Pages.hl = {
     return `<div class="hl-gate"><div class="hl-box">
       <pre class="hl-logo">█ █ █     \n███ █     \n█ █ ███   </pre>
       <p class="hl-tag">EMPIRE RP // RÉSEAU CRYPTÉ</p>
-      ${HL.err ? `<p class="hl-err">[X] ${esc(HL.err)}</p><a class="btn btn-sm" href="#/login">Se connecter normalement</a>`
+      ${!r.arg && !HL.busy && !HL.err ? `<p class="hl-step">Lance « Empire RP - Hors-la-loi » pour te connecter.</p><a class="btn btn-sm" href="#/login">Se connecter normalement</a>` : HL.err ? `<p class="hl-err">[X] ${esc(HL.err)}</p><a class="btn btn-sm" href="#/login">Se connecter normalement</a>`
         : `<p class="hl-step"><span class="hl-cur"></span>${esc(HL.step)}</p><div class="hl-bar"><i></i></div>`}
     </div></div>`;
   },
