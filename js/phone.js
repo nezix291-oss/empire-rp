@@ -109,10 +109,10 @@ const asApp = n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, ic
 /* Dossiers de l'écran d'accueil : une rubrique = un dossier ; État-major et Admin sont réunis dans « Gestion ». */
 function phoneFolders(dockIds = []) {
   const out = [], gestion = { id: 'gestion', label: 'Gestion', items: [], badge: 0 };
-  navGroups().filter(g => !['home', 'settings', 'messages'].includes(g.id)).forEach(g => {
+  navGroups().filter(g => !['home', 'settings', 'messages', 'admin'].includes(g.id)).forEach(g => {
     const items = g.items.map(asApp).filter(n => !dockIds.includes(n.id));
     if (!items.length) return;
-    if (['commandement', 'admin'].includes(g.id)) { gestion.items.push(...items); gestion.badge += g.badge || 0; return; }
+    if (['commandement'].includes(g.id)) { gestion.items.push(...items); gestion.badge += g.badge || 0; return; }
     out.push({ id: g.id, label: g.label, items, badge: g.badge || 0 });
   });
   if (gestion.items.length) out.push(gestion);
