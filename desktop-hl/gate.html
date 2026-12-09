@@ -129,7 +129,7 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const GL = 'アイウエオカキクケコサシスセソ01HLX#$%&@<>/\\|=+'.split('');
 const API = window.hl || { /* aperçu hors appli */
-  saved: async () => false, forget: async () => true, open: async () => {},
+  saved: async () => false, forget: async () => true, enter: async () => { location.href = 'app.html'; },
   login: async c => { await wait(1400); return c.replace(/[^A-Z0-9]/gi, '').length >= 14 ? { ok: true, name: 'Test', choose: c.startsWith('HL') } : c.length >= 6 ? { ok: true, name: 'Test', url: '' } : { ok: false, err: 'Code invalide ou révoqué.' }; },
   setCode: async c => { await wait(900); return c.length >= 6 ? { ok: true, name: 'Test', url: '' } : { ok: false, err: 'Au moins 6 caractères (lettres ou chiffres).' }; },
   keep: async () => ({ ok: true, name: 'Test', url: '' }),
@@ -188,11 +188,11 @@ async function progress(label, dur = 1200) {
   });
 }
 function big(cls, title, sub) { const b = $('big'); b.className = 'on ' + cls; $('bigt').textContent = title; $('bigp').textContent = sub || ''; }
-async function exitTo(url) {
+async function exitTo() {
   const s = $('slices'); s.innerHTML = '<i></i>'.repeat(14);
   [...s.children].forEach((i, n) => i.style.animationDelay = (n * 28) + 'ms');
   s.classList.add('on'); await wait(900);
-  if (url) API.open(url);
+  API.enter();
 }
 
 async function enter(res) {
@@ -209,7 +209,7 @@ async function enter(res) {
     speed = 3; $('perso').classList.remove('on'); $('gate').classList.remove('on'); $('msg').textContent = '';
     await log('Empreinte reconnue', 'OK');
     big('ok', 'ACCÈS AUTORISÉ', `BIENVENUE, ${res.name.toUpperCase()}`);
-    await wait(1700); await exitTo(res.url);
+    await wait(1700); await exitTo();
   } else {
     $('gate').classList.add('on');
     if (res.err) {
@@ -260,8 +260,8 @@ $('np1').addEventListener('keydown', e => { if (e.key === 'Enter') $('np2').focu
 $('keep').addEventListener('click', async () => { $('perso').classList.remove('on'); $('scan').classList.add('on'); const res = await API.keep(); $('scan').classList.remove('on'); if (!res.ok) $('perso').classList.add('on'); persoDone(res); });
 
 (async function boot() {
-  const lock = new URLSearchParams(location.search).has('lock');
-  if (lock) await API.forget();
+  const lock = new URLSearchParams(location.search).get('lock');
+  if (lock === '1') await API.forget();
   await wait(400);
   await log('Initialisation du terminal crypté');
   await log('Montage du volume chiffré AES-256');
@@ -272,7 +272,7 @@ $('keep').addEventListener('click', async () => { $('perso').classList.remove('o
   $('logo').classList.add('glitch'); $('sub').classList.add('on');
   await progress('DÉCHIFFREMENT', 1300);
   await wait(200); $('bar').classList.remove('on'); $('barlbl').textContent = '';
-  if (await API.saved()) {
+  if (!lock && await API.saved()) {
     $('scan').classList.add('on'); log('Code mémorisé : connexion automatique', '...', 'rd', 6);
     const [res] = await Promise.all([API.loginSaved(), wait(1300)]);
     if (!res.ok) await API.forget();

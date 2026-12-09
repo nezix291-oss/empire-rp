@@ -69,7 +69,7 @@ function hlNewCode() {
 function hlRow(k) {
   const u = App.users[k];
   if (!isFounder(App.me) && !isStaff(App.me)) return '';
-  if (!isHLMember(u) && !u.isAdmin) return '';
+  if (!isHLMember(u)) return '';
   const a = (sub('hlAccess').data || {})[k];
   return `<div class="acct-row"><span class="acct-lbl">Code H.L</span><span class="acct-val">
     ${a ? `<span class="muted small">${a.temp ? 'Reçu' : 'Perso'} · ${fmtDate(a.ts)}</span>` : '<span class="muted small">Aucun</span>'}

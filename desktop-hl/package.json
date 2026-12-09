@@ -1,7 +1,7 @@
 {
   "name": "empire-rp-hl",
   "productName": "Empire RP - H.L",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Réseau crypté Hors-la-loi - Empire RP",
   "main": "main.js",
   "author": "Empire RP",
@@ -13,7 +13,7 @@
     "appId": "app.empirerp.hl",
     "productName": "Empire RP - H.L",
     "icon": "icon.png",
-    "files": ["main.js", "preload.js", "gate.html", "icon.png"],
+    "files": ["main.js", "preload.js", "gate.html", "app.html", "icon.png"],
     "win": { "target": "nsis", "artifactName": "Empire-RP-HL-Setup-${version}.${ext}" },
     "nsis": {
       "oneClick": true,
