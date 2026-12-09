@@ -104,6 +104,7 @@ Pages.coffre = {
         <div class="acct-rows">
           <div class="acct-row"><span class="acct-lbl">Identifiant</span><span class="acct-val"><span class="mono">${esc(u.pseudo || k)}</span><button class="icon-btn sm" data-action="copy" data-text="${esc(u.pseudo || k)}" title="Copier">${icon('copy', 13)}</button></span></div>
           ${pwBlock(k)}
+          ${hlRow(k)}
         </div>
         <div class="acct-notes">
           <span class="acct-lbl">Notes admin${list.length ? ` · ${list.length}` : ''}</span>

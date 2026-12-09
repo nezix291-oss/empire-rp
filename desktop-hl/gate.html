@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Empire RP - H.L</title>
+<style>
+  :root { --red: #ff2a2a; --red2: #8a0000; --ok: #30ff7a; --mono: "Cascadia Mono", Consolas, "Courier New", monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #e6e6e6; font-family: var(--mono); overflow: hidden; user-select: none; }
+  canvas#rain { position: fixed; inset: 0; width: 100%; height: 100%; opacity: .55; }
+  .fx { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .scan { background: repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px); animation: flick 4s infinite steps(1); }
+  .vig { background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.85) 100%); }
+  .sweep { background: linear-gradient(180deg, transparent, rgba(255,42,42,.07), transparent); height: 22vh; animation: sweep 5.5s linear infinite; }
+  @keyframes flick { 0%,100% { opacity: 1 } 47% { opacity: .75 } 48% { opacity: 1 } 82% { opacity: .85 } }
+  @keyframes sweep { from { transform: translateY(-25vh) } to { transform: translateY(125vh) } }
+
+  .stage { position: relative; z-index: 2; height: 100%; display: grid; place-items: center; }
+  .center { width: min(880px, 92vw); text-align: center; }
+
+  #boot { position: fixed; left: 28px; bottom: 24px; z-index: 3; font-size: 13px; line-height: 1.7; color: #8b8b8b; text-align: left; max-width: 60vw; }
+  #boot .ok { color: var(--ok); } #boot .rd { color: var(--red); }
+  #hex { position: fixed; right: 28px; top: 22px; z-index: 3; font-size: 11px; line-height: 1.5; color: #3d3d3d; text-align: right; white-space: pre; }
+  #corner { position: fixed; left: 28px; top: 22px; z-index: 3; font-size: 12px; letter-spacing: .25em; color: var(--red); }
+  #corner i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 10px; box-shadow: 0 0 10px var(--red); animation: blink 1s steps(1) infinite; }
+
+  .logo { position: relative; display: inline-block; font-weight: 800; font-size: clamp(44px, 9vw, 118px); letter-spacing: .06em; color: var(--red); text-shadow: 0 0 18px rgba(255,42,42,.55), 0 0 60px rgba(255,0,0,.25); opacity: 0; }
+  .logo.on { opacity: 1; }
+  .logo.glitch::before, .logo.glitch::after { content: attr(data-text); position: absolute; inset: 0; opacity: .8; }
+  .logo.glitch::before { color: #00e5ff; transform: translate(-3px, 0); clip-path: inset(0 0 60% 0); animation: g1 2.2s infinite steps(2); mix-blend-mode: screen; }
+  .logo.glitch::after { color: #fff; transform: translate(3px, 0); clip-path: inset(60% 0 0 0); animation: g2 1.7s infinite steps(2); mix-blend-mode: screen; opacity: .35; }
+  @keyframes g1 { 0% { clip-path: inset(0 0 85% 0) } 20% { clip-path: inset(40% 0 40% 0); transform: translate(-6px,0) } 40% { clip-path: inset(70% 0 5% 0) } 60% { clip-path: inset(10% 0 75% 0); transform: translate(4px,0) } 80% { clip-path: inset(50% 0 30% 0) } 100% { clip-path: inset(0 0 100% 0) } }
+  @keyframes g2 { 0% { clip-path: inset(80% 0 0 0) } 25% { clip-path: inset(20% 0 65% 0); transform: translate(5px,0) } 50% { clip-path: inset(55% 0 25% 0) } 75% { clip-path: inset(5% 0 85% 0); transform: translate(-4px,0) } 100% { clip-path: inset(100% 0 0 0) } }
+  .sub { margin-top: 6px; font-size: 13px; letter-spacing: .55em; color: #8b8b8b; opacity: 0; transition: opacity .6s; }
+  .sub.on { opacity: 1; }
+
+  .bar { width: min(520px, 80vw); height: 4px; margin: 34px auto 0; background: #1a0000; position: relative; overflow: hidden; opacity: 0; transition: opacity .3s; }
+  .bar.on { opacity: 1; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--red); box-shadow: 0 0 14px var(--red); }
+  .barlbl { margin-top: 10px; font-size: 12px; letter-spacing: .3em; color: #8b8b8b; height: 16px; }
+
+  #gate { margin: 36px auto 0; width: min(520px, 88vw); opacity: 0; transform: translateY(14px); transition: opacity .6s, transform .6s; pointer-events: none; }
+  #gate.on { opacity: 1; transform: none; pointer-events: auto; }
+  .lbl { font-size: 12px; letter-spacing: .4em; color: var(--red); margin-bottom: 12px; }
+  .field { position: relative; border: 1px solid #3a0000; background: rgba(10,0,0,.75); padding: 4px; box-shadow: 0 0 0 1px rgba(255,42,42,.06), 0 0 40px rgba(255,0,0,.12) inset; }
+  .field::before, .field::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--red); }
+  .field::before { left: -2px; top: -2px; border-right: 0; border-bottom: 0; }
+  .field::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+  #code { width: 100%; height: 58px; background: transparent; border: 0; outline: 0; color: #fff; font: 600 26px var(--mono); letter-spacing: .18em; text-align: center; text-transform: uppercase; caret-color: var(--red); }
+  #code::placeholder { color: #4a1a1a; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 12px; color: #8b8b8b; }
+  .row label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .row input { accent-color: var(--red); }
+  #go { height: 40px; padding: 0 22px; border: 1px solid var(--red); background: var(--red); color: #000; font: 700 13px var(--mono); letter-spacing: .3em; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+  #go:hover { background: #000; color: var(--red); box-shadow: 0 0 22px rgba(255,42,42,.5); }
+  #msg { margin-top: 18px; min-height: 22px; font-size: 14px; letter-spacing: .12em; }
+  #msg.err { color: var(--red); } #msg.ok { color: var(--ok); }
+  .shake { animation: shake .45s; }
+  @keyframes shake { 20%,60% { transform: translateX(-10px) } 40%,80% { transform: translateX(10px) } }
+
+  #scan { display: none; margin: 34px auto 0; width: 120px; height: 120px; position: relative; }
+  #scan.on { display: block; }
+  #scan svg { width: 100%; height: 100%; animation: spin 1.2s linear infinite; }
+  #scan b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; letter-spacing: .2em; color: var(--red); }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  @keyframes blink { 50% { opacity: 0 } }
+
+  #big { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; text-align: center; background: rgba(0,0,0,.6); }
+  #big.on { display: grid; }
+  #big h1 { margin: 0; font-size: clamp(40px, 7vw, 92px); letter-spacing: .12em; }
+  #big p { margin: 10px 0 0; letter-spacing: .3em; color: #ccc; }
+  #big.ok h1 { color: var(--ok); text-shadow: 0 0 30px rgba(48,255,122,.6); }
+  #big.no h1 { color: var(--red); text-shadow: 0 0 30px rgba(255,42,42,.6); }
+  #big.on h1 { animation: pop .5s cubic-bezier(.2,1.6,.4,1), flash .12s 4 .5s; }
+  @keyframes pop { from { transform: scale(1.6); opacity: 0; filter: blur(8px) } }
+  @keyframes flash { 50% { color: #fff } }
+
+  #slices { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: grid; grid-template-rows: repeat(14, 1fr); }
+  #slices i { background: #000; transform: scaleX(0); transform-origin: left; }
+  #slices i:nth-child(even) { transform-origin: right; }
+  #slices.on i { animation: slice .55s cubic-bezier(.7,0,.3,1) forwards; }
+  @keyframes slice { to { transform: scaleX(1) } }
+  .hint { position: fixed; right: 28px; bottom: 24px; z-index: 3; font-size: 11px; color: #3d3d3d; letter-spacing: .15em; }
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div class="fx sweep"></div><div class="fx scan"></div><div class="fx vig"></div>
+<div id="corner"><i></i>RÉSEAU H.L // LIAISON SÉCURISÉE</div>
+<div id="hex"></div>
+<div id="boot"></div>
+<div class="stage"><div class="center">
+  <div class="logo" id="logo" data-text="HORS-LA-LOI">HORS-LA-LOI</div>
+  <div class="sub" id="sub">EMPIRE RP · RÉSEAU CRYPTÉ</div>
+  <div class="bar" id="bar"><i id="barf"></i></div>
+  <div class="barlbl" id="barlbl"></div>
+  <div id="gate">
+    <div class="lbl">CODE D'ACCÈS</div>
+    <div class="field"><input id="code" maxlength="17" placeholder="HL-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><label><input type="checkbox" id="remember" checked> Se souvenir de ce PC</label><button id="go">ENTRER ▸</button></div>
+    <div id="msg"></div>
+  </div>
+  <div id="scan"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="#2a0000" stroke-width="3"/><circle cx="60" cy="60" r="54" fill="none" stroke="#ff2a2a" stroke-width="3" stroke-dasharray="90 250" stroke-linecap="round"/><circle cx="60" cy="60" r="42" fill="none" stroke="#ff2a2a" stroke-opacity=".35" stroke-width="1" stroke-dasharray="4 6"/></svg><b>ANALYSE</b></div>
+</div></div>
+<div id="big"><div><h1 id="bigt"></h1><p id="bigp"></p></div></div>
+<div id="slices"></div>
+<div class="hint">CTRL+L : VERROUILLER · F11 : PLEIN ÉCRAN</div>
+<script>
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const GL = 'アイウエオカキクケコサシスセソ01HLX#$%&@<>/\\|=+'.split('');
+const API = window.hl || { /* aperçu hors appli */
+  saved: async () => false, forget: async () => true, open: async () => {},
+  login: async c => { await wait(1400); return c.replace(/[^A-Z0-9]/gi, '').length >= 14 ? { ok: true, name: 'Test', url: '' } : { ok: false, err: 'Code invalide ou révoqué.' }; },
+  loginSaved: async () => ({ ok: false, err: '' }),
+};
+
+/* Pluie de glyphes rouges en fond. */
+const cv = $('rain'), cx = cv.getContext('2d'); let cols = [], fs = 16, speed = 1;
+function size() { cv.width = innerWidth; cv.height = innerHeight; cols = Array.from({ length: Math.ceil(cv.width / fs) }, () => Math.random() * -60); }
+size(); addEventListener('resize', size);
+(function rain() {
+  cx.fillStyle = 'rgba(0,0,0,.09)'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.font = fs + 'px Consolas, monospace';
+  cols.forEach((y, i) => {
+    const ch = GL[(Math.random() * GL.length) | 0];
+    cx.fillStyle = Math.random() > .975 ? '#ffffff' : (Math.random() > .5 ? '#ff2a2a' : '#7a0000');
+    cx.fillText(ch, i * fs, y * fs);
+    cols[i] = y * fs > cv.height && Math.random() > .975 ? 0 : y + speed * (.35 + (i % 5) * .08);
+  });
+  requestAnimationFrame(rain);
+})();
+
+/* Flux hexadécimal en haut à droite. */
+setInterval(() => {
+  const l = Array.from({ length: 9 }, () => Array.from({ length: 8 }, () => ((Math.random() * 256) | 0).toString(16).padStart(2, '0').toUpperCase()).join(' '));
+  $('hex').textContent = l.join('\n');
+}, 120);
+
+/* Journal de démarrage, lettre par lettre. */
+async function log(text, status = 'OK', cls = 'ok', ms = 9) {
+  const line = document.createElement('div'); $('boot').appendChild(line);
+  for (let i = 0; i <= text.length; i++) { line.textContent = '> ' + text.slice(0, i) + (i < text.length ? '█' : ''); await wait(ms); }
+  const sp = '|/-\\'; for (let i = 0; i < 6; i++) { line.textContent = `> ${text} ${sp[i % 4]}`; await wait(45); }
+  line.innerHTML = `> ${text} <span class="${cls}">[${status}]</span>`;
+  while ($('boot').children.length > 7) $('boot').firstChild.remove();
+}
+/* Décodage du logo : les lettres se figent de gauche à droite. */
+async function decode(el, final, dur = 1100) {
+  el.classList.add('on'); const t0 = performance.now();
+  return new Promise(res => {
+    (function f(t) {
+      const p = Math.min(1, (t - t0) / dur), n = Math.floor(final.length * p);
+      el.textContent = final.slice(0, n) + Array.from(final.slice(n), c => c === '-' ? '-' : GL[(Math.random() * GL.length) | 0]).join('');
+      if (p < 1) requestAnimationFrame(f); else { el.textContent = final; res(); }
+    })(t0);
+  });
+}
+async function progress(label, dur = 1200) {
+  $('bar').classList.add('on'); const t0 = performance.now();
+  return new Promise(res => {
+    (function f(t) {
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      $('barf').style.width = (e * 100) + '%'; $('barlbl').textContent = `${label} ${String(Math.round(e * 100)).padStart(3, ' ')}%`;
+      if (p < 1) requestAnimationFrame(f); else res();
+    })(t0);
+  });
+}
+function big(cls, title, sub) { const b = $('big'); b.className = 'on ' + cls; $('bigt').textContent = title; $('bigp').textContent = sub || ''; }
+async function exitTo(url) {
+  const s = $('slices'); s.innerHTML = '<i></i>'.repeat(14);
+  [...s.children].forEach((i, n) => i.style.animationDelay = (n * 28) + 'ms');
+  s.classList.add('on'); await wait(900);
+  if (url) API.open(url);
+}
+
+async function enter(res) {
+  $('scan').classList.remove('on');
+  if (res.ok) {
+    speed = 3;
+    await log('Empreinte reconnue', 'OK');
+    big('ok', 'ACCÈS AUTORISÉ', `BIENVENUE, ${res.name.toUpperCase()}`);
+    await wait(1700); await exitTo(res.url);
+  } else {
+    $('gate').classList.add('on');
+    if (res.err) {
+      await log('Empreinte rejetée', 'REFUS', 'rd', 4);
+      const m = $('msg'); m.className = 'err'; m.textContent = '[X] ' + res.err;
+      const g = $('gate'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
+      $('logo').classList.add('glitch'); speed = 2.4; setTimeout(() => speed = 1, 900);
+    }
+    $('code').focus();
+  }
+}
+async function submit() {
+  const code = $('code').value.trim(); if (!code) return $('code').focus();
+  $('msg').textContent = ''; $('gate').classList.remove('on'); $('scan').classList.add('on');
+  log('Vérification du code d\'accès', '...', 'rd', 6);
+  const [res] = await Promise.all([API.login(code, $('remember').checked), wait(1500)]);
+  enter(res);
+}
+/* Mise en forme du code pendant la saisie : HL-XXXX-XXXX-XXXX */
+$('code').addEventListener('input', e => {
+  let v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (v.startsWith('HL')) v = v.slice(2);
+  v = v.slice(0, 12);
+  e.target.value = v ? 'HL-' + v.match(/.{1,4}/g).join('-') : '';
+  $('msg').textContent = '';
+});
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+$('go').addEventListener('click', submit);
+
+(async function boot() {
+  const lock = new URLSearchParams(location.search).has('lock');
+  if (lock) await API.forget();
+  await wait(400);
+  await log('Initialisation du terminal crypté');
+  await log('Montage du volume chiffré AES-256');
+  await log('Connexion au réseau H.L');
+  await log('Contournement du pare-feu NYPD', 'OK');
+  await log('Brouillage de la position GPS');
+  await decode($('logo'), 'HORS-LA-LOI', 1200);
+  $('logo').classList.add('glitch'); $('sub').classList.add('on');
+  await progress('DÉCHIFFREMENT', 1300);
+  await wait(200); $('bar').classList.remove('on'); $('barlbl').textContent = '';
+  if (await API.saved()) {
+    $('scan').classList.add('on'); log('Code mémorisé : connexion automatique', '...', 'rd', 6);
+    const [res] = await Promise.all([API.loginSaved(), wait(1300)]);
+    if (!res.ok) await API.forget();
+    return enter(res);
+  }
+  $('gate').classList.add('on'); $('code').focus();
+})();
+</script>
+</body>
+</html>

@@ -1315,3 +1315,4 @@ html.embed .pshell > .subtabs { top: 82px; }
 @keyframes hlBlink { 50% { opacity: 0; } }
 @keyframes hlLoad { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 @keyframes hlGlitch { 0%, 100% { transform: none; opacity: 1; } 92% { transform: translateX(2px); opacity: .7; } 95% { transform: translateX(-2px); } }
+.hl-code-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 12px; background: #0b0b0b; color: #ff453a; font: 600 20px ui-monospace, Consolas, monospace; letter-spacing: .06em; }

@@ -485,6 +485,9 @@
       },
       ".read": "(auth != null && root.child('users/' + root.child('logins/' + auth.uid).val() + '/isAdmin').val() === true)"
     },
+    "hlAccess": {
+      ".read": "(auth != null && root.child('users/' + root.child('logins/' + auth.uid).val() + '/isAdmin').val() === true)"
+    },
     "adminNotes": {
       ".read": "(auth != null && root.child('users/' + root.child('logins/' + auth.uid).val() + '/isAdmin').val() === true)"
     },

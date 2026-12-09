@@ -1,0 +1,27 @@
+{
+  "name": "empire-rp-hl",
+  "productName": "Empire RP - H.L",
+  "version": "1.0.0",
+  "description": "Réseau crypté Hors-la-loi - Empire RP",
+  "main": "main.js",
+  "author": "Empire RP",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "app.empirerp.hl",
+    "productName": "Empire RP - H.L",
+    "icon": "icon.png",
+    "files": ["main.js", "preload.js", "gate.html", "icon.png"],
+    "win": { "target": "nsis", "artifactName": "Empire-RP-HL-Setup-${version}.${ext}" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Empire RP - H.L"
+    }
+  }
+}

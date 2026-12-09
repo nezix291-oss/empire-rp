@@ -199,6 +199,8 @@ const AdminActions = {
     ['users', 'auth', 'accounts', 'presence', 'notifs', 'userConvs', 'reads', 'pointsLog', 'casier', 'warns', 'notes', 'bank', 'bankLog', 'service'].forEach(p => { upd[p + '/' + k] = null; });
     const acc = await DB.get('accounts/' + k);
     if (acc && acc.uid) upd['logins/' + acc.uid] = null;
+    const hla = await DB.get('hlAccess/' + k).catch(() => null);
+    if (hla && hla.uid) { upd['logins/' + hla.uid] = null; upd['hlAccess/' + k] = null; }
     await DB.update('', upd);
     logAction(`Compte supprimé : ${displayName(u)} (@${u.pseudo}).`);
     toast('Compte supprimé.', 'ok');
