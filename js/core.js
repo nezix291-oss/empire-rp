@@ -255,10 +255,12 @@ function inBranch(u, f) {
   if ((u.grades || {})[f]) return true;
   return (F.roles || []).some(r => hasRole(u, r)) || (!!F.chef && hasRole(u, F.chef));
 }
+/* Un infiltré voit tout. S'il est aussi admin, seulement avec le mode admin activé. */
+const infiltreSeesAll = u => isInfiltre(u) && (!isAdminUser(u) || isStaff(u));
 function canSeeBranch(u, f) {
   if (!u || !FACTIONS[f]) return false;
   if (isStaff(u) || inBranch(u, f)) return true;
-  return isInfiltre(u);
+  return infiltreSeesAll(u);
 }
 function nativeAccess(u, ch) {
   if (ch.all) return true;
@@ -268,7 +270,7 @@ function canAccess(u, ch) {
   if (!u || !ch) return false;
   if (isStaff(u)) return true;
   if (ch.staffOnly) return false;
-  return nativeAccess(u, ch) || isInfiltre(u);
+  return nativeAccess(u, ch) || infiltreSeesAll(u);
 }
 function canWrite(u, ch) {
   if (ch.write === 'staff') return isStaff(u);
