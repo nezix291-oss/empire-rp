@@ -108,7 +108,7 @@ function springboard() {
 const asApp = n => Object.assign({}, n, { label: APP_LABELS[n.id] || n.label, icon: n.id === 'id' ? 'wallet' : n.icon });
 /* Dossiers de l'écran d'accueil : une rubrique = un dossier ; État-major et Admin sont réunis dans « Gestion ». */
 function phoneFolders(dockIds = []) {
-  const out = [], gestion = { id: 'gestion', label: 'Gestion', items: [], badge: 0 };
+  const out = [], gestion = { id: 'gestion', label: 'État-major', items: [], badge: 0 };
   navGroups().filter(g => !['home', 'settings', 'messages', 'admin'].includes(g.id)).forEach(g => {
     const items = g.items.map(asApp).filter(n => !dockIds.includes(n.id));
     if (!items.length) return;
