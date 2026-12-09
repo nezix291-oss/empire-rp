@@ -100,7 +100,8 @@ Object.keys(rules).forEach(n => {
   r['.read'] = r['.read'] ? or([r['.read'], ADMIN]) : ADMIN;
 });
 /* Coffre : mots de passe provisoires, lisibles seulement par les fondateurs et co-fondateurs. */
-rules.vault = { '.read': FOUNDER, '$k': { '.write': and(AUTH, OWNER('$k'), '!newData.exists()') } };
+const ownerClears = { '.write': and(AUTH, OWNER('$k'), '!newData.exists()') };
+rules.vault = { '.read': FOUNDER, '$k': { pw: ownerClears, ts: ownerClears, by: ownerClears } };
 
 fs.writeFileSync(path.join(root, 'database.rules.json'), JSON.stringify({ rules }, null, 2) + '\n');
 console.log('database.rules.json généré :', Object.keys(rules).length, 'entrées,', fs.statSync(path.join(root, 'database.rules.json')).size, 'octets');

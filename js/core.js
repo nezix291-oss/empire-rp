@@ -386,7 +386,7 @@ async function setPassword(key, pw, mustChange) {
       const old = await DB.get('accounts/' + key);
       const email = loginEmail(key, randomString(5, 'abcdefghijkmnpqrstuvwxyz23456789'));
       const uid = await DB.impl.createLogin(email, pw);
-      const upd = { ['accounts/' + key]: { uid, email }, ['logins/' + uid]: key, [`users/${key}/mustChange`]: !!mustChange, ['vault/' + key]: { pw, ts: now(), by: App.key } };
+      const upd = { ['accounts/' + key]: { uid, email }, ['logins/' + uid]: key, [`users/${key}/mustChange`]: !!mustChange, [`vault/${key}/pw`]: pw, [`vault/${key}/ts`]: now(), [`vault/${key}/by`]: App.key };
       if (old && old.uid) upd['logins/' + old.uid] = null;
       await DB.update('', upd);
     }
@@ -396,7 +396,7 @@ async function setPassword(key, pw, mustChange) {
     await DB.set(`users/${key}/mustChange`, !!mustChange);
   }
   if (!mustChange && key === App.key) {
-    if (DB.secure) await DB.remove('vault/' + key).catch(() => {});
+    if (DB.secure) await DB.update('vault/' + key, { pw: null, ts: null, by: null }).catch(() => {});
     const u = await DB.get('users/' + key);
     if (u && u.requestCode) await DB.remove(`requests/id/${u.requestCode}/tempPassword`);
   }

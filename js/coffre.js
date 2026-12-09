@@ -21,10 +21,21 @@ Object.assign(Actions, {
     if (!on && ['admin', 'coffre'].includes(route().page)) location.hash = '#/home';
     location.reload();
   },
+  'vault-edit': el => { App.ui.vaultEdit = el.dataset.key || null; scheduleRender(); },
   'vault-show': el => {
     const s = App.ui.vaultShow = App.ui.vaultShow || {};
     s[el.dataset.key] = !s[el.dataset.key];
     scheduleRender();
+  },
+});
+Object.assign(Forms, {
+  /* Note du coffre : ne touche pas au vrai mot de passe du compte. */
+  'vault-note': async f => {
+    if (!isFounder(App.me) || !adminModeOn()) throw new Error('Réservé aux fondateurs, mode admin activé.');
+    const k = f.dataset.key, note = f.note.value.trim();
+    await DB.update('vault/' + k, note ? { note, noteBy: App.key, noteTs: now() } : { note: null, noteBy: null, noteTs: null });
+    App.ui.vaultEdit = null;
+    toast(note ? 'Enregistré dans le coffre (le mot de passe du compte ne change pas).' : 'Note effacée.', 'ok');
   },
 });
 Object.assign(Inputs, { 'vault-search': el => { App.ui.vaultSearch = el.value; scheduleRender(); } });
@@ -43,6 +54,7 @@ Pages.coffre = {
     const pwOf = k => {
       const v = (vault.data || {})[k], u = App.users[k];
       if (v && v.pw) return { pw: v.pw, note: `Provisoire · ${fmtDate(v.ts)}` };
+      if (v && v.note) return { pw: v.note, note: `Noté par ${displayName(userOf(v.noteBy))} · ${fmtDate(v.noteTs)}`, manual: true };
       const r = u.requestCode && (App.idRequests || {})[u.requestCode];
       if (u.mustChange && r && r.tempPassword) return { pw: r.tempPassword, note: 'Provisoire (carte d\'identité)' };
       return null;
@@ -56,13 +68,16 @@ Pages.coffre = {
             <button class="icon-btn sm" data-action="vault-show" data-key="${esc(k)}" title="${show[k] ? 'Masquer' : 'Afficher'}">${icon(show[k] ? 'lock' : 'key', 14)}</button>
             <button class="icon-btn sm" data-action="copy" data-text="${esc(p.pw)}" title="Copier">${icon('copy', 14)}</button>
             <small class="muted block">${esc(p.note)}</small>`
-          : '<span class="muted small">Choisi par le joueur — chiffré, non visible</span>'}</td>
+          : ''}
+            ${App.ui.vaultEdit === k
+              ? `<form data-form="vault-note" data-key="${esc(k)}" class="vault-edit"><input name="note" maxlength="100" value="${esc((p && p.manual && p.pw) || '')}" placeholder="Mot de passe du joueur" autocomplete="off" spellcheck="false"><button class="btn btn-sm btn-primary">Enregistrer</button><button type="button" class="btn btn-sm" data-action="vault-edit" data-key="">Annuler</button></form>`
+              : !p || p.manual ? `<button class="link-btn small" data-action="vault-edit" data-key="${esc(k)}">${icon('edit', 13)} ${p ? 'Modifier' : 'Écrire le mot de passe'}</button>` : ''}</td>
         <td class="small ${isOnline(k) ? 'on-txt' : 'muted'}">${isOnline(k) ? 'En ligne' : ago(App.presence[k])}</td>
         <td>${k !== App.key ? `<button class="btn btn-sm" data-action="adm-reset" data-key="${esc(k)}">Nouveau mot de passe</button>` : ''}</td>
       </tr>`;
     };
     return `<div class="page-head"><p class="eyebrow">${icon('key', 14)} Fondateurs</p><h1>Coffre des comptes.</h1>
-        <p class="lead">Identifiants de connexion de tous les joueurs. Un mot de passe choisi par un joueur est chiffré : personne ne peut le lire, pas même les fondateurs. En cas d'oubli, générez-en un nouveau : il s'affichera ici jusqu'à ce que le joueur le change.</p></div>
+        <p class="lead">Identifiants de connexion de tous les joueurs. Un mot de passe choisi par un joueur est chiffré et ne peut pas être lu : vous pouvez le noter ici à la main (cela ne change pas le mot de passe du compte). En cas d'oubli, « Nouveau mot de passe » en génère un vrai, affiché ici jusqu'à ce que le joueur le change.</p></div>
       <section class="card">
         <div class="card-head"><h3>${icon('users', 18)} ${keys.length} compte${keys.length > 1 ? 's' : ''}</h3>
           <input class="search-input" data-input="vault-search" value="${esc(App.ui.vaultSearch || '')}" placeholder="Rechercher un joueur…"></div>
