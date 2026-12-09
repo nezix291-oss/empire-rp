@@ -590,13 +590,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     const saved = localStorage.getItem(SESSION_KEY);
     if (saved) await startSession(saved);
   }
+  App.booted = true;
   render();
 })();
 
 /* ---------- Mise à jour automatique ----------
  * Les onglets restés ouverts sur une ancienne version se rechargent seuls
  * (quand personne n'est en train d'écrire), pour appliquer les nouvelles règles. */
-const APP_VERSION = '2026-12-09-l';
+const APP_VERSION = '2026-12-09-m';
 async function checkVersion() {
   try {
     const r = await fetch('version.json', { cache: 'no-store' });

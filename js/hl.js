@@ -12,8 +12,8 @@ async function hlHandoff(token, destName) {
   try {
     const [code, pad] = String(token || '').split('.');
     if (!/^[A-Za-z0-9]{24,48}$/.test(code || '') || !pad) throw new Error('Lien invalide : relance le lanceur.');
-    history.replaceState(null, '', location.pathname + location.search + '#/hl');
     if (!DB.secure) throw new Error('Connexion indisponible sur cette version du site.');
+    history.replaceState(null, '', location.pathname + location.search + '#/hl');
     const h = await DB.get('handoff/' + code).catch(() => null);
     DB.remove('handoff/' + code).catch(() => {});
     if (!h || !h.p || !h.k) throw new Error('Code expiré : relance le lanceur.');
@@ -35,7 +35,7 @@ Pages.hl = {
   title: () => 'Réseau H.L',
   immersive: true,
   render: r => {
-    if (r.arg && !HL.busy) setTimeout(() => hlHandoff(r.arg, r.arg2), 0);
+    if (r.arg && !HL.busy && App.booted) { HL.busy = true; setTimeout(() => hlHandoff(r.arg, r.arg2), 0); }
     return `<div class="hl-gate"><div class="hl-box">
       <pre class="hl-logo">█ █ █     \n███ █     \n█ █ ███   </pre>
       <p class="hl-tag">EMPIRE RP // RÉSEAU CRYPTÉ</p>
