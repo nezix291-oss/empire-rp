@@ -66,7 +66,7 @@
   @keyframes spin { to { transform: rotate(360deg) } }
   @keyframes blink { 50% { opacity: 0 } }
 
-  #big { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; text-align: center; background: rgba(0,0,0,.6); }
+  #big { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; text-align: center; background: rgba(0,0,0,.82); }
   #big.on { display: grid; }
   #big h1 { margin: 0; font-size: clamp(40px, 7vw, 92px); letter-spacing: .12em; }
   #big p { margin: 10px 0 0; letter-spacing: .3em; color: #ccc; }
@@ -178,7 +178,7 @@ async function exitTo(url) {
 async function enter(res) {
   $('scan').classList.remove('on');
   if (res.ok) {
-    speed = 3;
+    speed = 3; $('gate').classList.remove('on'); $('msg').textContent = '';
     await log('Empreinte reconnue', 'OK');
     big('ok', 'ACCÈS AUTORISÉ', `BIENVENUE, ${res.name.toUpperCase()}`);
     await wait(1700); await exitTo(res.url);
