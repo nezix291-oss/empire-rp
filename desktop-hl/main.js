@@ -90,14 +90,20 @@ async function setCode(code, sess) {
   const email = emailOf(nn);
   let nt;
   try { nt = await post(`${IDT}/accounts:signUp?key=${API}`, { email, password: nn, returnSecureToken: true }); } catch (e) {
-    if (/EMAIL_EXISTS/.test(e.message)) return { ok: false, err: 'Ce code est déjà pris : choisis-en un autre.' };
-    return { ok: false, err: 'Impossible de créer ce code pour le moment.' };
+    if (!/EMAIL_EXISTS/.test(e.message)) return { ok: false, err: 'Impossible de créer ce code pour le moment.' };
+    /* Code déjà créé mais rattaché à personne (ancien code révoqué, essai interrompu) : on le récupère. */
+    const taken = { ok: false, err: 'Ce code est déjà pris : choisis-en un autre.' };
+    try { nt = await signIn(email, nn); } catch (e2) { return taken; }
+    const owner = await getJSON(`${DBURL}/logins/${nt.localId}.json?auth=${nt.idToken}`).catch(() => 'x');
+    if (owner === sess.key && nt.localId !== sess.tok.localId) { /* déjà lié à ce compte */ }
+    else if (owner !== null) return taken;
   }
   const k = encodeURIComponent(sess.key), A = '?auth=' + sess.tok.idToken, N = '?auth=' + nt.idToken;
   const put = (url, v) => getJSON(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
   try {
     await put(`${DBURL}/hlAccess/${k}/claim.json${A}`, nt.localId);
-    await put(`${DBURL}/logins/${nt.localId}.json${N}`, sess.key);
+    const linked = await getJSON(`${DBURL}/logins/${nt.localId}.json${N}`).catch(() => null);
+    if (linked !== sess.key) await put(`${DBURL}/logins/${nt.localId}.json${N}`, sess.key);
     await getJSON(`${DBURL}/.json${N}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       [`hlAccess/${sess.key}/uid`]: nt.localId, [`hlAccess/${sess.key}/temp`]: null, [`hlAccess/${sess.key}/claim`]: null, [`logins/${sess.tok.localId}`]: null,
     }) });
