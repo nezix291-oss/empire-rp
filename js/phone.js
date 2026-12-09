@@ -100,9 +100,8 @@ function springboard() {
     ${notif ? `<a class="pbanner" ${notif.link ? `href="${esc(notif.link)}"` : 'href="#/home" data-action="open-notifs"'}>${icon('bell', 18)}<span><strong>${esc(notif.title)}</strong><small>${esc(notif.text)}</small></span></a>` : ''}
     ${L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''}
     ${!EMBED && !isStandalone() ? `<div class="pinstall">${icon('download', 16)}<span>Ajoute ${esc(CFG.serverName)} à ton écran d'accueil : menu du navigateur → « Ajouter à l'écran d'accueil ».</span></div>` : ''}
-    <div class="phero">${walletWidget()}<div class="pfavs">${favs.join('')}</div></div>
-    ${todayWidget()}
-    <div class="pgrid">${phoneFolders(dockIds).map(folderTile).join('')}</div>
+    <div class="phero">${walletWidget()}${todayWidget()}</div>
+    <div class="pgrid">${favs.join('')}${phoneFolders(dockIds).map(folderTile).join('')}</div>
     <div class="pdock">${dock.map(a => appIcon(a, true)).join('')}</div>
   </div>`;
 }
@@ -135,7 +134,7 @@ function walletWidget() {
   const q = quickInfo(), pct = Math.max(0, Math.min(1, q.pts / MAX_POINTS));
   const C = 2 * Math.PI * 15;
   return `<a class="pwidget pwallet" href="#/banque">
-    <span class="pw-lbl">${icon('bank', 14)} Solde</span>
+    <span class="pw-lbl">${icon('user', 14)} Moi</span>
     <strong class="pw-money">${q.bal == null ? '…' : money(q.bal)}</strong>
     <span class="pw-lic"><svg viewBox="0 0 36 36" width="34" height="34"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${q.pts > 6 ? '#30d158' : q.pts > 2 ? '#ffd60a' : '#ff453a'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 18 18)"/></svg>
       <span><span><b>${q.pts}</b> / ${MAX_POINTS}</span><small>points permis</small></span></span>
@@ -144,12 +143,12 @@ function walletWidget() {
 /* Widget large « Aujourd'hui » : joueurs en ligne et prochain événement. */
 function todayWidget() {
   const q = quickInfo();
-  return `<div class="pwidget ptoday">
-    <a href="#/messages" class="pt-half"><span class="pw-lbl"><i class="presence on"></i> En ligne</span>
-      ${q.online.length ? `<span class="pt-row"><b>${q.online.length}</b>${avatarStack(q.online, 4)}</span>` : '<small>Personne pour le moment</small>'}</a>
-    <a href="#/events" class="pt-half"><span class="pw-lbl">${icon('calendar', 13)} À venir</span>
-      ${q.ev ? `<b class="pt-ev">${esc(q.ev.title)}</b><small>${esc(evWhen(q.ev))}</small>` : '<small>Rien de prévu</small>'}</a>
-  </div>`;
+  return `<a class="pwidget pcity" href="#/events">
+    <span class="pw-lbl">${icon('users', 14)} La ville</span>
+    <span class="pc-on"><i class="presence on"></i><b>${q.online.length}</b> en ligne</span>
+    ${q.online.length ? avatarStack(q.online, 4) : ''}
+    <span class="pc-ev">${icon('calendar', 13)}<span>${q.ev ? `<b>${esc(q.ev.title)}</b><small>${esc(evWhen(q.ev))}</small>` : '<small>Rien de prévu</small>'}</span></span>
+  </a>`;
 }
 Object.assign(Actions, {
   'open-folder': el => {

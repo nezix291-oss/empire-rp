@@ -1273,3 +1273,14 @@ html.embed .pshell > .subtabs { top: 82px; }
 .pfolder i .ic { width: 11px; height: 11px; color: #fff !important; }
 .pdock { margin-top: auto; padding: 10px 12px; border-radius: 32px; background: rgba(30, 30, 34, .5); border: .5px solid rgba(255, 255, 255, .12); }
 .pgrid { margin-bottom: 18px; }
+/* Accueil téléphone : deux carrés égaux Moi / La ville */
+.phero { margin-bottom: 20px; gap: 12px; }
+.phero > .pwidget { aspect-ratio: 1; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.pcity .pc-on { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: rgba(255,255,255,.8); margin-top: 4px; }
+.pcity .pc-on b { font-size: 26px; color: #fff; letter-spacing: -.03em; }
+.pcity .presence { position: static; display: inline-block; width: 8px; height: 8px; min-width: 0; min-height: 0; border: 0; align-self: center; }
+.pcity .pc-ev { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; min-width: 0; }
+.pcity .pc-ev > span { display: grid; min-width: 0; }
+.pcity .pc-ev b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcity .pc-ev small { font-size: 11.5px; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcity .av-stack > * { box-shadow: 0 0 0 2px rgba(40,40,46,.9); }
