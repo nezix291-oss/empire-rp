@@ -1,0 +1,27 @@
+{
+  "name": "empire-rp",
+  "productName": "Empire RP",
+  "version": "1.0.0",
+  "description": "Portail citoyen Empire RP",
+  "main": "main.js",
+  "author": "Empire RP",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "app.empirerp.portail",
+    "productName": "Empire RP",
+    "icon": "icon.png",
+    "files": ["main.js", "icon.png"],
+    "win": { "target": "nsis", "artifactName": "Empire-RP-Setup-${version}.${ext}" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Empire RP"
+    }
+  }
+}
