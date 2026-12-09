@@ -59,6 +59,7 @@
   .shake { animation: shake .45s; }
   @keyframes shake { 20%,60% { transform: translateX(-10px) } 40%,80% { transform: translateX(10px) } }
 
+  .choose #gate, .choose .bar, .choose .barlbl { display: none; }
   #perso { margin: 30px auto 0; width: min(520px, 88vw); display: none; }
   #perso.on { display: block; animation: rise .5s ease both; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px) } }
@@ -201,7 +202,7 @@ async function enter(res) {
     await log('Code reçu accepté', 'OK');
     big('ok', 'ACCÈS AUTORISÉ', `BIENVENUE, ${res.name.toUpperCase()}`);
     await wait(1500); $('big').className = '';
-    $('perso').classList.add('on'); $('np1').focus();
+    document.body.classList.add('choose'); $('perso').classList.add('on'); $('np1').focus();
     return;
   }
   if (res.ok) {
