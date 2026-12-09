@@ -1205,3 +1205,41 @@ html.embed .pshell > .subtabs { top: 82px; }
 .link-btn:hover { text-decoration: underline; }
 .vault-edit { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .vault-edit input { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 13px ui-monospace, Consolas, monospace; min-width: 150px; }
+
+/* ---------- Page Comptes (fiches) ---------- */
+.acct-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.acct-bar .search-input { flex: 1 1 220px; }
+.acct-bar .acct-filter { flex: 0 0 auto; min-width: 140px; }
+.acct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+.acct { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.acct.banned { opacity: .7; }
+.acct-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.acct-name { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.acct-name strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.acct-name span { font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-status { font-size: 11.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.acct-status.on { color: var(--ok-dot, #30d158); }
+.acct-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.acct-tags:empty { display: none; }
+.acct-tags .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 980px; background: var(--surface-2); color: var(--text-2); }
+.acct-tags .tag.gold { background: color-mix(in srgb, #b8912f 22%, var(--surface-2)); color: var(--text); }
+.acct-tags .tag.red { background: color-mix(in srgb, #ff453a 22%, var(--surface-2)); color: var(--text); }
+.acct-rows { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); }
+.acct-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 4px 8px; min-height: 32px; }
+.acct-lbl { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.acct-val { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.acct-val .mono, .acct-edit input { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.acct-val .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 2px; }
+.acct-info { grid-column: 2; font-size: 11.5px; color: var(--text-3); margin-top: -4px; }
+.acct-edit { display: flex; gap: 5px; align-items: center; min-width: 0; }
+.acct-edit input { flex: 1; min-width: 0; height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.acct .icon-btn.sm { width: 26px; height: 26px; display: inline-grid; place-items: center; flex: 0 0 auto; }
+.acct-notes { display: grid; gap: 6px; }
+.anote { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #ff9f0a 9%, var(--surface-2)); }
+.anote p { margin: 0 0 2px; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
+.anote span { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); }
+.anote span .icon-btn { margin-left: auto; width: 22px; height: 22px; }
+.anote-form { display: flex; gap: 6px; }
+.anote-form input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
+.acct-foot { margin-top: auto; display: flex; justify-content: flex-end; }
+@media (max-width: 520px) { .acct-grid { grid-template-columns: 1fr; } }

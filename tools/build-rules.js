@@ -93,6 +93,7 @@ rules.liaison = {
   p: { '$a': { '$b': msgRule(and('$a < $b', or([HC_OF('$a'), HC_OF('$b')]))) } },
 };
 
+rules.adminNotes = {};  // notes admin sur les joueurs : admins seulement (lecture ajoutée ci-dessous, écriture par la règle racine)
 /* Plus de lecture globale : les admins lisent chaque rubrique (sauf le coffre). */
 Object.keys(rules).forEach(n => {
   if (n.startsWith('.') || n === 'accounts') return;
