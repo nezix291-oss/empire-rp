@@ -104,5 +104,11 @@ Object.keys(rules).forEach(n => {
 const ownerClears = { '.write': and(AUTH, OWNER('$k'), '!newData.exists()') };
 rules.vault = { '.read': FOUNDER, '$k': { pw: ownerClears, ts: ownerClears, by: ownerClears } };
 
+/* Passerelle du lanceur Hors-la-loi : code à usage unique, lisible 2 minutes par qui connaît le code. */
+rules.handoff = { '$c': {
+  '.read': "$c.matches(/^[A-Za-z0-9]{24,48}$/) && data.child('ts').val() > now - 120000",
+  '.write': "$c.matches(/^[A-Za-z0-9]{24,48}$/) && ((!data.exists() && auth != null && newData.child('uid').val() === auth.uid && newData.child('ts').val() === now) || (data.exists() && !newData.exists()))",
+  '.validate': "newData.hasChildren(['uid', 'k', 'p', 'ts']) && newData.child('p').isString() && newData.child('p').val().length < 200 && newData.child('k').isString() && newData.child('k').val().length < 60",
+} };
 fs.writeFileSync(path.join(root, 'database.rules.json'), JSON.stringify({ rules }, null, 2) + '\n');
 console.log('database.rules.json généré :', Object.keys(rules).length, 'entrées,', fs.statSync(path.join(root, 'database.rules.json')).size, 'octets');
