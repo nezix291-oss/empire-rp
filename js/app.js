@@ -221,6 +221,7 @@ function shell(r) {
         <div class="topbar-actions">
           ${DB.mode === 'local' ? '<span class="mode-pill" title="Les données restent dans ce navigateur">Mode local</span>' : ''}
           <button class="search-btn" data-action="open-search" title="Rechercher (Ctrl + K)">${icon('search', 15)}<span>Rechercher</span><kbd>Ctrl K</kbd></button>
+          ${installButton()}
           ${adminButtons()}
           ${gameButton()}
           ${ambianceButtons()}
@@ -595,7 +596,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* ---------- Mise à jour automatique ----------
  * Les onglets restés ouverts sur une ancienne version se rechargent seuls
  * (quand personne n'est en train d'écrire), pour appliquer les nouvelles règles. */
-const APP_VERSION = '2026-12-09-i';
+const APP_VERSION = '2026-12-09-j';
 async function checkVersion() {
   try {
     const r = await fetch('version.json', { cache: 'no-store' });

@@ -99,7 +99,7 @@ function springboard() {
     </div>
     ${notif ? `<a class="pbanner" ${notif.link ? `href="${esc(notif.link)}"` : 'href="#/home" data-action="open-notifs"'}>${icon('bell', 18)}<span><strong>${esc(notif.title)}</strong><small>${esc(notif.text)}</small></span></a>` : ''}
     ${L && L.on ? `<a class="pbanner pradio" href="#/radio">${icon('radio', 18)}<span><strong>En direct : ${esc(L.show)}</strong><small>Avec ${esc(displayName(userOf(L.by)))}</small></span></a>` : ''}
-    ${!EMBED && !isStandalone() ? `<div class="pinstall">${icon('download', 16)}<span>Ajoute ${esc(CFG.serverName)} à ton écran d'accueil : menu du navigateur → « Ajouter à l'écran d'accueil ».</span></div>` : ''}
+    ${canInstall() && !localStorage.getItem('rpnet_noinstall') ? `<div class="pinstall"><button class="pin-main" data-action="install-app">${logo(30)}<span><strong>Installer ${esc(CFG.serverName)}</strong><small>Comme une vraie appli, sur ton écran d'accueil</small></span><b>Installer</b></button><button class="pin-x" data-action="install-hide" aria-label="Masquer">${icon('x', 14)}</button></div>` : ''}
     <div class="phero">${walletWidget()}${todayWidget()}</div>
     <div class="pgrid">${favs.join('')}${phoneFolders(dockIds).map(folderTile).join('')}</div>
     <div class="pdock">${dock.map(a => appIcon(a, true)).join('')}</div>
@@ -219,3 +219,37 @@ if (EMBED) {
   /* Dans le téléphone de jeu, la musique est jouée par la fenêtre principale. */
   Music.start = function () {};
 }
+
+/* ---------- Installer l'appli (PWA) ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; scheduleRender(); });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('Empire RP est installé.', 'ok'); scheduleRender(); });
+const isElectron = () => /Electron/i.test(navigator.userAgent);
+const canInstall = () => !EMBED && !isStandalone() && !isElectron();
+function installButton() {
+  if (!canInstall()) return '';
+  return `<button class="install-btn" data-action="install-app" title="Installer l'appli">${icon('download', 15)}<span>Installer</span></button>`;
+}
+function installGuide() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const steps = ios ? [['Ouvre le site dans <b>Safari</b>', ''], ['Touche le bouton <b>Partager</b>', '(le carré avec une flèche vers le haut)'], ['Choisis <b>Sur l\'écran d\'accueil</b>', ''], ['Touche <b>Ajouter</b>', '']]
+    : android ? [['Ouvre le site dans <b>Chrome</b>', ''], ['Touche le menu <b>⋮</b>', 'en haut à droite'], ['Choisis <b>Installer l\'application</b>', 'ou « Ajouter à l\'écran d\'accueil »'], ['Confirme avec <b>Installer</b>', '']]
+    : [['Ouvre le site dans <b>Chrome</b> ou <b>Edge</b>', ''], ['Clique sur l\'icône <b>Installer</b>', 'à droite de la barre d\'adresse (un écran avec une flèche)'], ['Ou menu <b>⋮</b> → <b>Installer Empire RP</b>', 'Edge : ⋯ → Applications → Installer'], ['Confirme avec <b>Installer</b>', 'l\'appli s\'ouvre dans sa propre fenêtre, avec son icône sur le bureau']];
+  openModal(`<div class="folder-head"><h3>Installer ${esc(CFG.serverName)}</h3><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('x')}</button></div>
+    <p class="muted" style="margin:0 0 14px">${ios ? 'Sur iPhone' : android ? 'Sur Android' : 'Sur ordinateur'}, en 4 étapes :</p>
+    <ol class="install-steps">${steps.map(([a, b]) => `<li><span>${a}</span>${b ? `<small>${b}</small>` : ''}</li>`).join('')}</ol>
+    <p class="muted small" style="margin:14px 0 0">Gratuit, sans téléchargement : l'appli se met à jour toute seule.</p>`);
+}
+Object.assign(Actions, {
+  'install-app': async () => {
+    if (installEvt) {
+      const e = installEvt; installEvt = null;
+      e.prompt();
+      try { const r = await e.userChoice; if (r.outcome !== 'accepted') installEvt = null; } catch (err) { /* */ }
+      scheduleRender();
+    } else installGuide();
+  },
+  'install-hide': () => { try { localStorage.setItem('rpnet_noinstall', '1'); } catch (e) { /* */ } scheduleRender(); },
+});
