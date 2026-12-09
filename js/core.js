@@ -230,7 +230,13 @@ const App = {
 /* ---------- Rôles et permissions ---------- */
 const hasRole = (u, r) => !!u && Array.isArray(u.roles) && u.roles.includes(r);
 /* Le statut admin vient uniquement de isAdmin (protégé par les règles de la base). */
-const isStaff = u => !!u && !!u.isAdmin;
+/* Mode admin : un admin ne voit les outils et tout le contenu que s'il l'a activé. */
+const ADMIN_MODE_KEY = 'rpnet_adminmode';
+const adminModeOn = () => { try { return localStorage.getItem(ADMIN_MODE_KEY) === '1'; } catch (e) { return false; } };
+const isAdminUser = u => !!u && !!u.isAdmin;
+const isStaff = u => isAdminUser(u) && (u !== App.me || adminModeOn());
+/* Fondateurs et co-fondateurs : accès au coffre des comptes. */
+const isFounder = u => isAdminUser(u) && (hasRole(u, 'Fondateur') || hasRole(u, 'Co-Fondateur'));
 const isPolice = u => !!u && (hasRole(u, 'Policier') || hasRole(u, 'Chef métiers Policier') || !!(u.grades || {}).nypd);
 const isRich = u => hasRole(u, 'Millionnaire') || hasRole(u, 'Milliardaire');
 const seesSecrets = u => isStaff(u) || SECRET_ROLES.some(r => hasRole(u, r));
@@ -346,6 +352,7 @@ async function createAccount(pseudo, profile, password) {
       ['accounts/' + key]: { uid, email },
       ['logins/' + uid]: key,
       ['bank/' + key + '/balance']: START_BALANCE,
+      ...(password ? {} : { ['vault/' + key]: { pw, ts: now(), by: App.key || '' } }),
     });
   } else {
     const salt = genPassword(16);
@@ -377,7 +384,7 @@ async function setPassword(key, pw, mustChange) {
       const old = await DB.get('accounts/' + key);
       const email = loginEmail(key, randomString(5, 'abcdefghijkmnpqrstuvwxyz23456789'));
       const uid = await DB.impl.createLogin(email, pw);
-      const upd = { ['accounts/' + key]: { uid, email }, ['logins/' + uid]: key, [`users/${key}/mustChange`]: !!mustChange };
+      const upd = { ['accounts/' + key]: { uid, email }, ['logins/' + uid]: key, [`users/${key}/mustChange`]: !!mustChange, ['vault/' + key]: { pw, ts: now(), by: App.key } };
       if (old && old.uid) upd['logins/' + old.uid] = null;
       await DB.update('', upd);
     }
@@ -387,6 +394,7 @@ async function setPassword(key, pw, mustChange) {
     await DB.set(`users/${key}/mustChange`, !!mustChange);
   }
   if (!mustChange && key === App.key) {
+    if (DB.secure) await DB.remove('vault/' + key).catch(() => {});
     const u = await DB.get('users/' + key);
     if (u && u.requestCode) await DB.remove(`requests/id/${u.requestCode}/tempPassword`);
   }

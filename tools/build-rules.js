@@ -57,8 +57,9 @@ const balance = {
   '.validate': 'newData.isNumber() && newData.val() >= 0',
 };
 
+const ADMIN = `(auth != null && ${MY('isAdmin')}.val() === true)`;
+const FOUNDER = and(ADMIN, or([hasRole('Fondateur'), hasRole('Co-Fondateur')]));
 const rules = {
-  '.read': `auth != null && ${MY('isAdmin')}.val() === true`,
   '.write': `auth != null && ${MY('isAdmin')}.val() === true`,
   accounts: { '.read': true },
   logins: { '$uid': { '.read': 'auth != null && auth.uid === $uid' } },
@@ -91,6 +92,15 @@ rules.liaison = {
   i: Object.fromEntries(Object.keys(F).map(f => [f, msgRule(HC(f))])),
   p: { '$a': { '$b': msgRule(and('$a < $b', or([HC_OF('$a'), HC_OF('$b')]))) } },
 };
+
+/* Plus de lecture globale : les admins lisent chaque rubrique (sauf le coffre). */
+Object.keys(rules).forEach(n => {
+  if (n.startsWith('.') || n === 'accounts') return;
+  const r = rules[n];
+  r['.read'] = r['.read'] ? or([r['.read'], ADMIN]) : ADMIN;
+});
+/* Coffre : mots de passe provisoires, lisibles seulement par les fondateurs et co-fondateurs. */
+rules.vault = { '.read': FOUNDER, '$k': { '.write': and(AUTH, OWNER('$k'), '!newData.exists()') } };
 
 fs.writeFileSync(path.join(root, 'database.rules.json'), JSON.stringify({ rules }, null, 2) + '\n');
 console.log('database.rules.json généré :', Object.keys(rules).length, 'entrées,', fs.statSync(path.join(root, 'database.rules.json')).size, 'octets');
