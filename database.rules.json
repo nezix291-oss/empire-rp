@@ -38,6 +38,9 @@
         "mustChange": {
           ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val()"
         },
+        "stats": {
+          ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val()"
+        },
         "licReq": {
           "$l": {
             ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && ($k === root.child('logins/' + auth.uid).val() || (root.child('users/' + root.child('logins/' + auth.uid).val() + '/grades/autoecole').exists() || (root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/0').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/1').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/2').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/3').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/4').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/5').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/6').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/7').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/8').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/9').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/10').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/11').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/12').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/13').val() === \"Moniteur d'auto-école\" || root.child('users/' + root.child('logins/' + auth.uid).val() + '/roles/14').val() === \"Moniteur d'auto-école\")))"
@@ -515,6 +518,25 @@
         },
         "by": {
           ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && $k === root.child('logins/' + auth.uid).val() && !newData.exists()"
+        }
+      }
+    },
+    "voice": {
+      "$room": {
+        ".read": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && root.child('hlAccess/' + root.child('logins/' + auth.uid).val()).exists()",
+        "members": {
+          "$k": {
+            ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && root.child('hlAccess/' + root.child('logins/' + auth.uid).val()).exists() && $k === root.child('logins/' + auth.uid).val()",
+            ".validate": "newData.hasChildren(['ts', 'muted']) && newData.child('ts').isNumber() && newData.child('muted').isBoolean()"
+          }
+        },
+        "signal": {
+          "$to": {
+            "$id": {
+              ".write": "(auth != null && root.child('logins/' + auth.uid).exists() && root.child('users/' + root.child('logins/' + auth.uid).val() + '/banned').val() !== true) && root.child('hlAccess/' + root.child('logins/' + auth.uid).val()).exists() && ((!data.exists() && newData.child('from').val() === root.child('logins/' + auth.uid).val()) || (!newData.exists() && $to === root.child('logins/' + auth.uid).val()))",
+              ".validate": "newData.hasChildren(['from', 't', 'd', 'ts']) && newData.child('d').isString() && newData.child('d').val().length < 20000 && newData.child('t').val().matches(/^(offer|answer|ice|bye)$/)"
+            }
+          }
         }
       }
     },

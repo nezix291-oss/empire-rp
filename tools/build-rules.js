@@ -37,7 +37,7 @@ const open = { '.read': AUTH, '.write': AUTH };
 const ownerOnly = { '.write': and(AUTH, OWNER('$k')) };
 
 const users = { '$k': {} };
-['status', 'bio', 'absence', 'accent', 'color', 'photo', 'quiz', 'mustChange'].forEach(c => { users.$k[c] = ownerOnly; });
+['status', 'bio', 'absence', 'accent', 'color', 'photo', 'quiz', 'mustChange', 'stats'].forEach(c => { users.$k[c] = ownerOnly; });
 users.$k.licReq = { '$l': { '.write': and(AUTH, or([OWNER('$k'), INSTRUCTOR])) } };
 users.$k.licenses = { '$l': { '.write': and(AUTH, `$k !== ${ME}`, INSTRUCTOR) } };
 users.$k.points = { '.write': and(AUTH, `$k !== ${ME}`, POLICE), '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 12' };
@@ -118,6 +118,16 @@ const ownerClears = { '.write': and(AUTH, OWNER('$k'), '!newData.exists()') };
 rules.vault = { '.read': FOUNDER, '$k': { pw: ownerClears, ts: ownerClears, by: ownerClears } };
 
 /* Passerelle du lanceur Hors-la-loi : code à usage unique, lisible 2 minutes par qui connaît le code. */
+/* Salon vocal H.L : présence et signalisation WebRTC, réservées aux membres qui ont un accès H.L. */
+const HLM = "root.child('hlAccess/' + root.child('logins/' + auth.uid).val()).exists()";
+rules.voice = { '$room': {
+  '.read': and(AUTH, HLM),
+  members: { '$k': { '.write': and(AUTH, HLM, OWNER('$k')),
+    '.validate': "newData.hasChildren(['ts', 'muted']) && newData.child('ts').isNumber() && newData.child('muted').isBoolean()" } },
+  signal: { '$to': { '$id': {
+    '.write': and(AUTH, HLM, `((!data.exists() && newData.child('from').val() === ${ME}) || (!newData.exists() && $to === ${ME}))`),
+    '.validate': "newData.hasChildren(['from', 't', 'd', 'ts']) && newData.child('d').isString() && newData.child('d').val().length < 20000 && newData.child('t').val().matches(/^(offer|answer|ice|bye)$/)" } } },
+} };
 rules.handoff = { '$c': {
   '.read': "$c.matches(/^[A-Za-z0-9]{24,48}$/) && data.child('ts').val() > now - 120000",
   '.write': "$c.matches(/^[A-Za-z0-9]{24,48}$/) && ((!data.exists() && auth != null && newData.child('uid').val() === auth.uid && newData.child('ts').val() === now) || (data.exists() && !newData.exists()))",

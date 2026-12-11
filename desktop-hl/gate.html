@@ -108,7 +108,7 @@
   <div id="gate">
     <div class="lbl">CODE D'ACCÈS</div>
     <div class="field"><input id="code" maxlength="24" placeholder="TON CODE D'ACCÈS" autocomplete="off" spellcheck="false"></div>
-    <div class="row"><label><input type="checkbox" id="remember" checked> Se souvenir de ce PC</label><button id="go">ENTRER ▸</button></div>
+    <div class="row"><label style="opacity:.7">Code demandé à chaque ouverture</label><button id="go">ENTRER ▸</button></div>
     <div id="msg"></div>
   </div>
   <div id="perso">
@@ -225,7 +225,7 @@ async function submit() {
   const code = $('code').value.trim(); if (!code) return $('code').focus();
   $('msg').textContent = ''; $('gate').classList.remove('on'); $('scan').classList.add('on');
   log('Vérification du code d\'accès', '...', 'rd', 6);
-  const [res] = await Promise.all([API.login(code, $('remember').checked), wait(1500)]);
+  const [res] = await Promise.all([API.login(code, false), wait(1500)]);
   enter(res);
 }
 /* Mise en forme du code pendant la saisie : HL-XXXX-XXXX-XXXX */
@@ -272,12 +272,6 @@ $('keep').addEventListener('click', async () => { $('perso').classList.remove('o
   $('logo').classList.add('glitch'); $('sub').classList.add('on');
   await progress('DÉCHIFFREMENT', 1300);
   await wait(200); $('bar').classList.remove('on'); $('barlbl').textContent = '';
-  if (!lock && await API.saved()) {
-    $('scan').classList.add('on'); log('Code mémorisé : connexion automatique', '...', 'rd', 6);
-    const [res] = await Promise.all([API.loginSaved(), wait(1300)]);
-    if (!res.ok) await API.forget();
-    return enter(res);
-  }
   $('gate').classList.add('on'); $('code').focus();
 })();
 </script>

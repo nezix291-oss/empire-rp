@@ -75,7 +75,6 @@ async function login(code, remember) {
 }
 function start(sess) {
   S = sess; pending = null;
-  if (sess.remember && safeStorage.isEncryptionAvailable()) { try { fs.writeFileSync(SAVE(), safeStorage.encryptString(sess.n)); } catch (e) { /* */ } }
   heartbeat();
   return { ok: true, name: sess.name };
 }
@@ -122,10 +121,8 @@ async function keepCode() {
   await getJSON(`${DBURL}/hlAccess/${encodeURIComponent(p.key)}.json?auth=${p.tok.idToken}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ temp: null }) }).catch(() => {});
   return start(p);
 }
-function savedCode() {
-  try { if (fs.existsSync(SAVE()) && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(fs.readFileSync(SAVE())); } catch (e) { /* */ }
-  return null;
-}
+/* Pas de « rester connecté » : le code est demandé à chaque ouverture. */
+function savedCode() { return null; }
 function forget() { try { fs.unlinkSync(SAVE()); } catch (e) { /* */ } }
 
 /* Présence : les autres te voient « en ligne » sur le site et dans l'appli. */
@@ -146,21 +143,77 @@ async function data(what, arg) {
   }
   if (what === 'members') {
     const [users, presence] = await Promise.all([db('users'), db('presence').catch(() => ({}))]);
-    const t = Date.now();
-    return Object.entries(users || {}).filter(([, u]) => isHL(u) && !u.banned).map(([key, u]) => ({
-      key, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key, grade: (u.grades && u.grades.hl) || ((u.roles || []).includes('Chef métiers Hors-la-loi') ? 'Chef' : 'Recrue'),
-      chef: (u.roles || []).includes('Chef métiers Hors-la-loi'), online: t - ((presence || {})[key] || 0) < 90000, photo: u.photo || null,
+    const t = Date.now(), names = {};
+    const photo = u => typeof u.photo === 'string' && u.photo.startsWith('data:image/') ? u.photo : null;
+    const color = u => /^#[0-9a-f]{6}$/i.test(u.color || '') ? u.color : null;
+    Object.entries(users || {}).forEach(([key, u]) => { names[key] = { name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key, photo: photo(u), color: color(u), hl: isHL(u) }; });
+    const hl = Object.entries(users || {}).filter(([, u]) => isHL(u) && !u.banned).map(([key, u]) => ({
+      key, name: names[key].name, grade: (u.grades && u.grades.hl) || ((u.roles || []).includes('Chef métiers Hors-la-loi') ? 'Chef' : 'Recrue'),
+      chef: (u.roles || []).includes('Chef métiers Hors-la-loi'), online: t - ((presence || {})[key] || 0) < 90000, seen: (presence || {})[key] || 0,
+      photo: names[key].photo, color: names[key].color,
+      bio: u.bio || '', status: u.status || '', pseudo: u.pseudo || key, since: u.createdAt || null, msgs: (u.stats || {}).msgs || 0,
+      licenses: Object.keys(u.licenses || {}), roblox: u.roblox || '', absent: u.absence && u.absence.to > t ? u.absence.to : 0,
     }));
+    return { hl, names };
   }
+  /* Messagerie : même stockage que le site (canal H.L + messages privés). */
+  const convOk = c => c === CHANNEL || (/^dm_[^/.#$\[\]]+__[^/.#$\[\]]+$/.test(c || '') && c.slice(3).split('__').includes(S.key));
   if (what === 'messages') {
-    const m = await db(`messages/${CHANNEL}?orderBy=%22$key%22&limitToLast=80`);
+    const c = arg || CHANNEL; if (!convOk(c)) return { err: 'Conversation interdite.' };
+    const m = await db(`messages/${encodeURIComponent(c)}?orderBy=%22$key%22&limitToLast=100`);
     return Object.entries(m || {}).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => a.ts - b.ts);
   }
   if (what === 'send') {
-    const text = String(arg || '').trim().slice(0, 1000); if (!text) return { ok: false };
+    const c = (arg && arg.conv) || CHANNEL, text = String((arg && arg.text) || '').trim().slice(0, 1000);
+    if (!text || !convOk(c)) return { ok: false };
     const ts = Date.now();
-    await dbWrite(`messages/${CHANNEL}`, 'POST', { from: S.key, text, ts });
-    await dbWrite('', 'PATCH', { [`convMeta/${CHANNEL}`]: { lastTs: ts, lastText: text.slice(0, 140), lastFrom: S.key }, [`reads/${S.key}/${CHANNEL}`]: ts }).catch(() => {});
+    await dbWrite(`messages/${encodeURIComponent(c)}`, 'POST', { from: S.key, text, ts });
+    const upd = { [`convMeta/${c}`]: { lastTs: ts, lastText: text.slice(0, 140), lastFrom: S.key }, [`reads/${S.key}/${c}`]: ts };
+    if (c.startsWith('dm_')) { const [a, b] = c.slice(3).split('__'), peer = a === S.key ? b : a; upd[`userConvs/${S.key}/${c}`] = { with: peer }; upd[`userConvs/${peer}/${c}`] = { with: S.key }; }
+    await dbWrite('', 'PATCH', upd).catch(() => {});
+    const st = await db(`users/${k}/stats`).catch(() => null) || {}, d = new Date(), ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    dbWrite(`users/${k}/stats`, 'PUT', { msgs: (st.msgs || 0) + 1, month: { ym, n: (st.month && st.month.ym === ym ? st.month.n : 0) + 1 } }).catch(() => {});
+    return { ok: true };
+  }
+  if (what === 'inbox') {
+    /* Conversations + dernier message + lus, notifications, radio : tout ce qui fait les bannières. */
+    const [convs, reads, notifs, radio] = await Promise.all([db(`userConvs/${k}`).catch(() => null), db(`reads/${k}`).catch(() => null), db(`notifs/${k}?orderBy=%22$key%22&limitToLast=25`).catch(() => null), db('radioLive').catch(() => null)]);
+    const ids = [CHANNEL, ...Object.keys(convs || {})];
+    const metas = await Promise.all(ids.map(id => db(`convMeta/${encodeURIComponent(id)}`).catch(() => null)));
+    return {
+      convs: ids.map((id, i) => ({ id, with: id === CHANNEL ? null : (convs[id] || {}).with, meta: metas[i] || null, read: (reads || {})[id] || 0 })),
+      notifs: Object.entries(notifs || {}).map(([id, n]) => Object.assign({ id }, n)).sort((a, b) => b.ts - a.ts),
+      radio: radio && radio.on ? radio : null,
+    };
+  }
+  if (what === 'read') { if (convOk(arg)) await dbWrite(`reads/${k}/${encodeURIComponent(arg)}`, 'PUT', Date.now()).catch(() => {}); return { ok: true }; }
+  if (what === 'notifRead') { await dbWrite('', 'PATCH', Object.fromEntries([].concat(arg || []).map(id => [`notifs/${S.key}/${id}/read`, true]))).catch(() => {}); return { ok: true }; }
+  if (what === 'profile') {
+    /* Mêmes champs que les réglages du site : le profil est partagé. */
+    const v = arg || {}, upd = {};
+    if (typeof v.bio === 'string') upd[`users/${S.key}/bio`] = v.bio.trim().slice(0, 500) || null;
+    if (typeof v.status === 'string') upd[`users/${S.key}/status`] = v.status.trim().slice(0, 80) || null;
+    if (typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color)) upd[`users/${S.key}/color`] = v.color;
+    if (v.photo === null || (typeof v.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v.photo) && v.photo.length < 200000)) upd[`users/${S.key}/photo`] = v.photo;
+    await dbWrite('', 'PATCH', upd);
+    return { ok: true };
+  }
+  /* Salon vocal : présence + signalisation WebRTC (la voix passe directement entre les PC). */
+  const V = 'voice/hl';
+  if (what === 'vjoin') {
+    const r = await dbWrite(`${V}/members/${k}`, 'PUT', { ts: { '.sv': 'timestamp' }, muted: !!(arg && arg.muted), name: (S.name || '').slice(0, 60) });
+    if (arg && arg.fresh) await dbWrite(`${V}/signal/${k}`, 'DELETE').catch(() => {});
+    return { ok: true, offset: (r && r.ts ? r.ts : Date.now()) - Date.now() };
+  }
+  if (what === 'vleave') { await dbWrite('', 'PATCH', { [`${V}/members/${S.key}`]: null, [`${V}/signal/${S.key}`]: null }).catch(() => {}); return { ok: true }; }
+  if (what === 'vpoll') {
+    const [members, sig] = await Promise.all([db(`${V}/members`), db(`${V}/signal/${k}`)]);
+    const ids = Object.keys(sig || {});
+    if (ids.length) dbWrite('', 'PATCH', Object.fromEntries(ids.map(id => [`${V}/signal/${S.key}/${id}`, null]))).catch(() => {});
+    return { me: S.key, members: members || {}, signals: ids.map(id => sig[id]).sort((a, b) => a.ts - b.ts) };
+  }
+  if (what === 'vsend') {
+    await dbWrite(`${V}/signal/${encodeURIComponent(arg.to)}`, 'POST', { from: S.key, t: arg.t, d: String(arg.d || ''), ts: Date.now() });
     return { ok: true };
   }
   return { err: 'Inconnu.' };
@@ -195,6 +248,8 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   Menu.setApplicationMenu(null);
+  /* Micro (salon vocal) et notifications Windows : rien d'autre n'est autorisé. */
+  win.webContents.session.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'notifications'].includes(perm)));
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'gate.html'));
   win.on('page-title-updated', e => { e.preventDefault(); win.setTitle('Empire RP - H.L'); });
@@ -213,5 +268,7 @@ function createWindow() {
   });
   win.on('closed', () => { win = null; });
 }
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { try { fs.unlinkSync(SAVE()); } catch (e) { /* ancien code mémorisé */ } createWindow(); });
+let leaving = false;
+app.on('before-quit', e => { if (S && !leaving) { leaving = true; e.preventDefault(); data('vleave').catch(() => {}).finally(() => app.quit()); } });
 app.on('window-all-closed', () => app.quit());
