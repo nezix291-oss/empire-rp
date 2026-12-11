@@ -11,6 +11,9 @@ const DBURL = 'https://empire-rp-f2808-default-rtdb.europe-west1.firebasedatabas
 const IDT = 'https://identitytoolkit.googleapis.com/v1';
 const HL_ROLES = ['Hors-la-loi', 'Chef métiers Hors-la-loi'];
 const CHANNEL = 'ch_hl';
+/* Salons H.L (les mêmes que sur le site). L'état-major est réservé aux chefs. */
+const SALONS = ['ch_hl', 'ch_hl_ops', 'ch_hl_marche', 'ch_hl_recrues', 'ch_hl_em'];
+const VROOMS = ['hl', 'hl_ops', 'hl_bar'];
 const SAVE = () => path.join(app.getPath('userData'), 'acces.bin');
 
 const norm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -68,7 +71,7 @@ async function login(code, remember) {
   if (!u) return { ok: false, err: 'Compte introuvable.' };
   if (u.banned) return { ok: false, err: 'Compte suspendu par le staff.' };
   if (!isHL(u)) return { ok: false, err: "Accès réservé aux membres de l'organisation H.L." };
-  Object.assign(sess, { key, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key });
+  Object.assign(sess, { key, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key, chef: (u.roles || []).includes('Chef métiers Hors-la-loi') });
   const acc = await getJSON(`${DBURL}/hlAccess/${encodeURIComponent(key)}.json${A}`).catch(() => null);
   if (acc && acc.temp) { pending = sess; return { ok: true, name: sess.name, choose: true }; }
   return start(sess);
@@ -157,7 +160,8 @@ async function data(what, arg) {
     return { hl, names };
   }
   /* Messagerie : même stockage que le site (canal H.L + messages privés). */
-  const convOk = c => c === CHANNEL || (/^dm_[^/.#$\[\]]+__[^/.#$\[\]]+$/.test(c || '') && c.slice(3).split('__').includes(S.key));
+  const salons = SALONS.filter(c => c !== 'ch_hl_em' || S.chef);
+  const convOk = c => salons.includes(c) || (/^dm_[^/.#$\[\]]+__[^/.#$\[\]]+$/.test(c || '') && c.slice(3).split('__').includes(S.key));
   if (what === 'messages') {
     const c = arg || CHANNEL; if (!convOk(c)) return { err: 'Conversation interdite.' };
     const m = await db(`messages/${encodeURIComponent(c)}?orderBy=%22$key%22&limitToLast=100`);
@@ -178,10 +182,11 @@ async function data(what, arg) {
   if (what === 'inbox') {
     /* Conversations + dernier message + lus, notifications, radio : tout ce qui fait les bannières. */
     const [convs, reads, notifs, radio] = await Promise.all([db(`userConvs/${k}`).catch(() => null), db(`reads/${k}`).catch(() => null), db(`notifs/${k}?orderBy=%22$key%22&limitToLast=25`).catch(() => null), db('radioLive').catch(() => null)]);
-    const ids = [CHANNEL, ...Object.keys(convs || {})];
+    const ids = [...salons, ...Object.keys(convs || {})];
     const metas = await Promise.all(ids.map(id => db(`convMeta/${encodeURIComponent(id)}`).catch(() => null)));
     return {
-      convs: ids.map((id, i) => ({ id, with: id === CHANNEL ? null : (convs[id] || {}).with, meta: metas[i] || null, read: (reads || {})[id] || 0 })),
+      chef: !!S.chef, salons,
+      convs: ids.map((id, i) => ({ id, with: id.startsWith('ch_') ? null : (convs[id] || {}).with, meta: metas[i] || null, read: (reads || {})[id] || 0 })),
       notifs: Object.entries(notifs || {}).map(([id, n]) => Object.assign({ id }, n)).sort((a, b) => b.ts - a.ts),
       radio: radio && radio.on ? radio : null,
     };
@@ -199,7 +204,11 @@ async function data(what, arg) {
     return { ok: true };
   }
   /* Salon vocal : présence + signalisation WebRTC (la voix passe directement entre les PC). */
-  const V = 'voice/hl';
+  const room = VROOMS.includes(arg && arg.room) ? arg.room : 'hl', V = `voice/${room}`;
+  if (what === 'vrooms') {
+    const r = await Promise.all(VROOMS.map(id => db(`voice/${id}/members`).catch(() => null)));
+    return Object.fromEntries(VROOMS.map((id, i) => [id, r[i] || {}]));
+  }
   if (what === 'vjoin') {
     const r = await dbWrite(`${V}/members/${k}`, 'PUT', { ts: { '.sv': 'timestamp' }, muted: !!(arg && arg.muted), name: (S.name || '').slice(0, 60) });
     if (arg && arg.fresh) await dbWrite(`${V}/signal/${k}`, 'DELETE').catch(() => {});
@@ -210,7 +219,7 @@ async function data(what, arg) {
     const [members, sig] = await Promise.all([db(`${V}/members`), db(`${V}/signal/${k}`)]);
     const ids = Object.keys(sig || {});
     if (ids.length) dbWrite('', 'PATCH', Object.fromEntries(ids.map(id => [`${V}/signal/${S.key}/${id}`, null]))).catch(() => {});
-    return { me: S.key, members: members || {}, signals: ids.map(id => sig[id]).sort((a, b) => a.ts - b.ts) };
+    return { me: S.key, room, members: members || {}, signals: ids.map(id => sig[id]).sort((a, b) => a.ts - b.ts) };
   }
   if (what === 'vsend') {
     await dbWrite(`${V}/signal/${encodeURIComponent(arg.to)}`, 'POST', { from: S.key, t: arg.t, d: String(arg.d || ''), ts: Date.now() });
