@@ -260,7 +260,8 @@ const API = window.hl || (() => {
       if (w === 'messages') return msgs[a] || [];
       if (w === 'send') { (msgs[a.conv] = msgs[a.conv] || []).push({ id: 'n' + Date.now(), from: 'nezix291', text: a.text, ts: Date.now() }); return { ok: true }; }
       if (w === 'vrooms') return { hl: { vito: { ts: Date.now(), muted: false } }, hl_ops: {}, hl_bar: { tom: { ts: Date.now(), muted: true }, luca: { ts: Date.now(), muted: false } } };
-      if (w === 'inbox') return { salons: ['ch_hl', 'ch_hl_ops', 'ch_hl_marche', 'ch_hl_recrues', 'ch_hl_em'], convs: [{ id: 'ch_hl_ops', meta: { lastTs: t - 3e5, lastText: 'On part à 22h.', lastFrom: 'vito' }, read: 0 }, { id: 'ch_hl_marche', meta: null, read: 0 }, { id: 'ch_hl_recrues', meta: null, read: 0 }, { id: 'ch_hl_em', meta: null, read: 0 }].concat( Object.keys(msgs).map(id => { const l = msgs[id][msgs[id].length - 1]; return { id, with: id === 'ch_hl' ? null : 'vito', meta: { lastTs: l.ts, lastText: l.text, lastFrom: l.from }, read: id === 'ch_hl' ? t : 0 }; })), notifs: [{ id: 'n1', title: 'Promotion', text: 'Tu es promu Général dans H.L.', ts: t - 6e5, read: false }], radio: { on: true, show: 'Nuit sur Liberty', by: 'tom' } };
+      if (w === 'promote') return { ok: true, label: 'Promotion', name: 'Vito Corleone', from: 'Colonel', to: a.to || '' };
+      if (w === 'inbox') return { chef: true, salons: ['ch_hl', 'ch_hl_ops', 'ch_hl_marche', 'ch_hl_recrues', 'ch_hl_em'], convs: [{ id: 'ch_hl_ops', meta: { lastTs: t - 3e5, lastText: 'On part à 22h.', lastFrom: 'vito' }, read: 0 }, { id: 'ch_hl_marche', meta: null, read: 0 }, { id: 'ch_hl_recrues', meta: null, read: 0 }, { id: 'ch_hl_em', meta: null, read: 0 }].concat( Object.keys(msgs).map(id => { const l = msgs[id][msgs[id].length - 1]; return { id, with: id === 'ch_hl' ? null : 'vito', meta: { lastTs: l.ts, lastText: l.text, lastFrom: l.from }, read: id === 'ch_hl' ? t : 0 }; })), notifs: [{ id: 'n1', title: 'Promotion', text: 'Tu es promu Général dans H.L.', ts: t - 6e5, read: false }], radio: { on: true, show: 'Nuit sur Liberty', by: 'tom' } };
       if (w === 'vpoll') return { me: 'nezix291', members: { vito: { ts: Date.now(), muted: false, name: 'Vito Corleone' } }, signals: [] };
       if (w === 'vjoin') return { ok: true, offset: 0 };
       return { ok: true };
@@ -829,8 +830,22 @@ const THEMES = { rouge: ['#ff2a2a', '#7a0000'], vert: ['#30ff7a', '#0a5a26'], bl
 function applyTheme(n) { const t = THEMES[n] || THEMES.rouge; document.documentElement.style.setProperty('--red', t[0]); document.documentElement.style.setProperty('--red2', t[1]); }
 applyTheme(store.get('theme', 'rouge'));
 
+const isEM = () => !!INBOX.chef;
+/* Commandes réservées à l'état-major (Maréchal, Général, chef métiers). */
+const EM_CMDS = ['promo', 'renvoi', 'recruter', 'promotions'];
+const findAny = q => { const m = findMember(q); if (m) return m; q = (q || '').toLowerCase(); const e = Object.entries(NAMES).find(([k, n]) => k.toLowerCase() === q || n.name.toLowerCase() === q) || Object.entries(NAMES).find(([, n]) => n.name.toLowerCase().includes(q)); return e ? { key: e[0], name: e[1].name, grade: '' } : null; };
+const findRank = q => { q = (q || '').toLowerCase().replace(/_/g, '-'); return RANKS.find(r => r.toLowerCase() === q) || RANKS.find(r => r.toLowerCase().startsWith(q)); };
+async function doPromo(m, to, reason) {
+  if (!isEM()) return tp("[X] Accès refusé : commande réservée à l'état-major.", 'e');
+  await tbar('SIGNATURE DE L\'ORDRE', 600, 'y');
+  const r = await API.data('promote', { key: m.key, to, reason });
+  if (!r || !r.ok) return tp('[X] ' + ((r && r.err) || 'Échec.'), 'e');
+  tp(`[OK] ${r.label.toUpperCase()} : ${r.name}  ${r.from || '—'} → ${r.to || '—'}`, 'k');
+  tp('  Le membre est notifié, et le changement apparaît aussi sur le site.', 'd');
+  loadMembers();
+}
 const CMDS = {
-  aide: ['Liste des commandes', () => { tp('╔══ COMMANDES DU RÉSEAU ═══════════════════════════════════╗', 'y'); Object.entries(CMDS).forEach(([k, [d, , u]]) => tp(`  /${(k + (u ? ' ' + u : '')).padEnd(28)} ${d}`)); tp('╚══════════════════════════════════════════════════════════╝', 'y'); tp('Astuce : Tab complète, ↑ ↓ rappellent les commandes précédentes.', 'd'); }],
+  aide: ['Liste des commandes', () => { tp('╔══ COMMANDES DU RÉSEAU ═══════════════════════════════════╗', 'y'); Object.entries(CMDS).filter(([k]) => !EM_CMDS.includes(k)).forEach(([k, [d, , u]]) => tp(`  /${(k + (u ? ' ' + u : '')).padEnd(28)} ${d}`)); if (isEM()) { tp('── ÉTAT-MAJOR ──', 'y'); EM_CMDS.forEach(k => tp(`  /${(k + (CMDS[k][2] ? ' ' + CMDS[k][2] : '')).padEnd(28)} ${CMDS[k][0]}`, 'y')); } tp('╚══════════════════════════════════════════════════════════╝', 'y'); tp('Astuce : Tab complète, ↑ ↓ rappellent les commandes précédentes.', 'd'); }],
   qui: ['Membres en ligne', () => { const on = MEMBERS.filter(m => m.online); tp(`${on.length} membre(s) en ligne sur ${MEMBERS.length}`, 'k'); on.sort((a, b) => rankIdx(a.grade) - rankIdx(b.grade)).forEach(m => tp(`  ● ${m.name.padEnd(24)} ${m.grade}`)); }],
   scan: ['Balayer le réseau', async () => {
     tp('Balayage des fréquences chiffrées…', 'd'); await flush(); await tbar('SCAN DU RÉSEAU', 1100);
@@ -862,6 +877,15 @@ const CMDS = {
   moi: ['Ta fiche', () => { tp(`${meName()} · ${(ME.user.grades && ME.user.grades.hl) || 'Recrue'} · @${ME.user.pseudo || ME.key}`, 'y'); tp(`Solde ${money(ME.balance)} · code ${ME.codeTemp ? 'reçu' : 'perso'}`); }],
   statut: ['Changer ta phrase de statut', async a => { const r = await API.data('profile', { status: a || '' }); if (r && r.ok) { ME.user.status = (a || '').trim(); tp(a ? `[OK] Statut : « ${a} »` : '[OK] Statut retiré', 'k'); } else tp('[X] Échec', 'e'); }, '<texte>'],
   bio: ['Changer ta bio', async a => { const r = await API.data('profile', { bio: a || '' }); tp(r && r.ok ? '[OK] Bio enregistrée (aussi sur le site)' : '[X] Échec', r && r.ok ? 'k' : 'e'); if (r && r.ok) ME.user.bio = (a || '').trim(); }, '<texte>'],
+  promo: ['Changer le grade d\'un membre', async a => {
+    const parts = (a || '').split(' '), m = findMember(parts[0]); if (!m) return tp('Usage : /promo <nom> <grade> [motif]   (ex. /promo vito capitaine bon travail)', 'e');
+    let to = null, used = 1; for (let n = 3; n >= 1 && !to; n--) { const g = findRank(parts.slice(1, 1 + n).join('-')); if (g && parts.length > n) { to = g; used = 1 + n; } }
+    if (!to) return tp(`Grade inconnu. Grades : ${RANKS.join(', ')}`, 'e');
+    await doPromo(m, to, parts.slice(used).join(' '));
+  }, '<nom> <grade> [motif]'],
+  recruter: ['Faire entrer un citoyen dans H.L', async a => { const [n, ...rest] = (a || '').split(' '), m = findAny(n); if (!m) return tp('Usage : /recruter <nom> [motif]', 'e'); await doPromo(m, 'Recrue', rest.join(' ')); }, '<nom> [motif]'],
+  renvoi: ['Renvoyer un membre de H.L', async a => { const [n, ...rest] = (a || '').split(' '), m = findMember(n); if (!m) return tp('Usage : /renvoi <nom> [motif]', 'e'); await doPromo(m, '', rest.join(' ')); }, '<nom> [motif]'],
+  promotions: ['Historique des promotions H.L', async () => { if (!isEM()) return tp("[X] Accès refusé : commande réservée à l'état-major.", 'e'); const l = await API.data('promos'); if (!Array.isArray(l) || !l.length) return tp('Aucune promotion enregistrée.', 'd'); tp('── DERNIERS MOUVEMENTS ──', 'y'); l.forEach(e => tp(`  [${new Date(e.ts).toLocaleDateString('fr-FR')}] ${({ recrutement: '＋', promotion: '▲', retrogradation: '▼', renvoi: '✕' })[e.type] || '·'} ${who(e.user).name.padEnd(20)} ${(e.from || '—').padEnd(16)} → ${(e.to || '—').padEnd(16)} par ${who(e.by).name}${e.reason ? ' · ' + e.reason : ''}`)); }],
   vocal: ['Salons vocaux', async a => {
     a = (a || '').trim().toLowerCase(); const room = { qg: 'hl', ops: 'hl_ops', operation: 'hl_ops', 'opération': 'hl_ops', bar: 'hl_bar' }[a];
     if (a === 'quitter') { await Voice.leave(); return tp('Salon vocal quitté.', 'k'); }
@@ -885,7 +909,7 @@ const CMDS = {
   son: ['Sons du terminal', a => { const on = a !== 'off'; store.set('tsnd', on); tp(on ? 'Sons activés.' : 'Sons coupés.', 'k'); }, '[on|off]'],
   cine: ['Rejouer l\'animation d\'entrée', () => termIntro(true)],
   effacer: ['Vider le terminal', () => { TLOG = []; TQ = []; $('tout').innerHTML = ''; }],
-  verrouiller: ['Verrouiller l\'appli', () => { Voice.leave(); Music.stop(); API.lock(false); }],
+  verou: ['Verrouiller l\'appli', () => { Voice.leave(); Music.stop(); API.lock(false); }],
 };
 
 async function runCmd(line) {
@@ -893,7 +917,7 @@ async function runCmd(line) {
   TBUSY = true; tsnd('enter');
   THIST = [...THIST.filter(x => x !== line), line].slice(-50); store.set('thist', THIST);
   tline(line, 'c'); TLOG.push(['c', line]);
-  const [c, ...rest] = line.replace(/^\//, '').split(' '), cmd = CMDS[c.toLowerCase()];
+  const [c, ...rest] = line.replace(/^\//, '').split(' '), cmd = (isEM() || !EM_CMDS.includes(c.toLowerCase())) ? CMDS[c.toLowerCase()] : null;
   /* Exécution : spinner + flux hexadécimal + balayage. */
   const o = $('tout'), d = document.createElement('div'); d.className = 'proc ln'; o.appendChild(d);
   const sp = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; let i = 0; const t0 = performance.now(), dur = cmd ? 280 + Math.random() * 260 : 200;
@@ -964,7 +988,7 @@ PAGES.terminal = () => {
     if (e.key === 'Enter') { runCmd(inp.value); inp.value = ''; hi = THIST.length; }
     else if (e.key === 'ArrowUp') { e.preventDefault(); if (hi > 0) inp.value = THIST[--hi] || ''; }
     else if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(THIST.length, hi + 1); inp.value = THIST[hi] || ''; }
-    else if (e.key === 'Tab') { e.preventDefault(); const v = inp.value.replace(/^\//, ''); const m = Object.keys(CMDS).filter(k => k.startsWith(v.toLowerCase())); if (m.length === 1) inp.value = '/' + m[0] + ' '; else if (m.length) tp(m.map(x => '/' + x).join('   '), 'd'); }
+    else if (e.key === 'Tab') { e.preventDefault(); const v = inp.value.replace(/^\//, ''); const m = Object.keys(CMDS).filter(k => k.startsWith(v.toLowerCase()) && (isEM() || !EM_CMDS.includes(k))); if (m.length === 1) inp.value = '/' + m[0] + ' '; else if (m.length) tp(m.map(x => '/' + x).join('   '), 'd'); }
     else if (e.key.length === 1) tsnd('key');
   };
   $('page').onclick = e => { if (!e.target.closest('.tcine')) inp.focus(); }; inp.focus();

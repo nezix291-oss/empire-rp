@@ -14,6 +14,9 @@ const CHANNEL = 'ch_hl';
 /* Salons H.L (les mêmes que sur le site). L'état-major est réservé aux chefs. */
 const SALONS = ['ch_hl', 'ch_hl_ops', 'ch_hl_marche', 'ch_hl_recrues', 'ch_hl_em'];
 const VROOMS = ['hl', 'hl_ops', 'hl_bar'];
+/* Grades H.L, du plus haut au plus bas (comme sur le site). L'état-major = Maréchal, Général ou chef métiers. */
+const HL_RANKS = ['Maréchal', 'Général', 'Colonel', 'Lieutenant-Colonel', 'Commandant', 'Vice-Commandant', 'Capitaine', 'Lieutenant', 'Sous-Lieutenant', 'Aspirant', 'Major', 'Adjudant-Chef', 'Adjudant', 'Sergent-Chef', 'Sergent', 'Caporal-Chef', 'Caporal', 'Soldat', 'Recrue'];
+const isEM = u => !!u && ((u.roles || []).includes('Chef métiers Hors-la-loi') || ['Maréchal', 'Général'].includes((u.grades || {}).hl));
 const SAVE = () => path.join(app.getPath('userData'), 'acces.bin');
 
 const norm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -71,7 +74,7 @@ async function login(code, remember) {
   if (!u) return { ok: false, err: 'Compte introuvable.' };
   if (u.banned) return { ok: false, err: 'Compte suspendu par le staff.' };
   if (!isHL(u)) return { ok: false, err: "Accès réservé aux membres de l'organisation H.L." };
-  Object.assign(sess, { key, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key, chef: (u.roles || []).includes('Chef métiers Hors-la-loi') });
+  Object.assign(sess, { key, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key, chef: isEM(u) });
   const acc = await getJSON(`${DBURL}/hlAccess/${encodeURIComponent(key)}.json${A}`).catch(() => null);
   if (acc && acc.temp) { pending = sess; return { ok: true, name: sess.name, choose: true }; }
   return start(sess);
@@ -190,6 +193,37 @@ async function data(what, arg) {
       notifs: Object.entries(notifs || {}).map(([id, n]) => Object.assign({ id }, n)).sort((a, b) => b.ts - a.ts),
       radio: radio && radio.on ? radio : null,
     };
+  }
+  if (what === 'promos') {
+    const all = await db('promotions?orderBy=%22$key%22&limitToLast=150').catch(() => null);
+    return Object.values(all || {}).filter(e => e && e.faction === 'hl').sort((a, b) => b.ts - a.ts).slice(0, 20);
+  }
+  if (what === 'promote') {
+    /* Même règle que la page Promotions du site : état-major seulement, jamais sur soi, et seulement sous son propre grade. */
+    const me = await db(`users/${k}`);
+    if (!isEM(me)) return { ok: false, err: "Réservé à l'état-major H.L." };
+    const key = String((arg && arg.key) || ''), reason = String((arg && arg.reason) || '').trim().slice(0, 200);
+    let to = String((arg && arg.to) || '');
+    if (!key || key === S.key) return { ok: false, err: 'Tu ne peux pas modifier ton propre grade.' };
+    if (to && !HL_RANKS.includes(to)) return { ok: false, err: 'Grade inconnu.' };
+    const u = await db(`users/${encodeURIComponent(key)}`);
+    if (!u) return { ok: false, err: 'Membre introuvable.' };
+    const from = (u.grades || {}).hl || '';
+    if (!from && !to) return { ok: false, err: "Ce citoyen ne fait pas partie de l'organisation." };
+    if (from === to) return { ok: false, err: 'Le membre a déjà ce grade.' };
+    const ceil = HL_RANKS.indexOf((me.grades || {}).hl || '');
+    if (ceil >= 0 && ((from && HL_RANKS.indexOf(from) <= ceil) || (to && HL_RANKS.indexOf(to) <= ceil))) return { ok: false, err: 'Tu ne peux agir que sur les grades inférieurs au tien.' };
+    const type = !from ? 'recrutement' : !to ? 'renvoi' : HL_RANKS.indexOf(to) < HL_RANKS.indexOf(from) ? 'promotion' : 'retrogradation';
+    let roles = (u.roles || []).slice();
+    if (type === 'recrutement' && !roles.includes('Hors-la-loi')) roles.push('Hors-la-loi');
+    if (type === 'renvoi') roles = roles.filter(r => r !== 'Hors-la-loi');
+    const ts = Date.now(), K = encodeURIComponent(key);
+    await dbWrite('', 'PATCH', { [`users/${key}/grades/hl`]: to || null, [`users/${key}/roles`]: roles });
+    await dbWrite('promotions', 'POST', { faction: 'hl', user: key, from, to, type, reason, by: S.key, ts }).catch(() => {});
+    const label = { recrutement: 'Recrutement', promotion: 'Promotion', retrogradation: 'Rétrogradation', renvoi: 'Renvoi' }[type];
+    const txt = { recrutement: `Bienvenue : tu rejoins Hors-la-loi au grade de ${to}.`, promotion: `Félicitations ! Tu es promu ${to} (Hors-la-loi).`, retrogradation: `Tu es rétrogradé ${to} (Hors-la-loi).`, renvoi: 'Tu ne fais plus partie de Hors-la-loi.' }[type];
+    await dbWrite(`notifs/${K}`, 'POST', { title: label, text: txt + (reason ? ` Motif : ${reason}` : ''), link: '#/promotions', ts, read: false }).catch(() => {});
+    return { ok: true, type, label, from, to, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || key };
   }
   if (what === 'read') { if (convOk(arg)) await dbWrite(`reads/${k}/${encodeURIComponent(arg)}`, 'PUT', Date.now()).catch(() => {}); return { ok: true }; }
   if (what === 'notifRead') { await dbWrite('', 'PATCH', Object.fromEntries([].concat(arg || []).map(id => [`notifs/${S.key}/${id}/read`, true]))).catch(() => {}); return { ok: true }; }
